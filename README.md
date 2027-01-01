@@ -84,7 +84,7 @@ The [manual](docs/manual.md) covers every feature, the command line and troubles
 
 ## Author
 
-Made by Aleksandr, [aleks-r.com](https://aleks-r.com).
+Made by Aleksandr Pahharev, [aleks-r.com](https://aleks-r.com).
 
 ## License
 
