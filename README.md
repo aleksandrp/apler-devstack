@@ -1,8 +1,8 @@
+![Apler DevStack: local PHP, Node.js and Python sites on Windows](docs/cover.png)
+
 # Apler DevStack
 
 A free, open-source local development environment for Windows. Run PHP, JavaScript, TypeScript and Python projects side by side on `.test` domains, each PHP site with its own PHP version.
-
-![Sites and services in Apler DevStack](docs/screenshots/sites.png)
 
 ## Why it exists
 
@@ -44,7 +44,7 @@ The sites and databases shown are demo data.
 |---|---|
 | ![New site dialog](docs/screenshots/new-site.png) | ![Sites as cards, dark theme](docs/screenshots/sites-dark.png) |
 | ![Services](docs/screenshots/services.png) | ![Databases](docs/screenshots/databases.png) |
-| ![PHP versions and profiles](docs/screenshots/php.png) | |
+| ![PHP versions and profiles](docs/screenshots/php.png) | ![Sites and services](docs/screenshots/sites.png) |
 
 ## Install
 
