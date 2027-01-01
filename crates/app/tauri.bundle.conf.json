@@ -4,7 +4,7 @@
     "targets": ["nsis"],
     "createUpdaterArtifacts": true,
     "publisher": "Apler",
-    "homepage": "https://apler.ee/",
+    "homepage": "https://aleks-r.com/",
     "resources": { "bundle/apler-ds.exe": "apler-ds.exe" },
     "windows": {
       "nsis": {

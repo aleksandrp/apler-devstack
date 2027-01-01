@@ -1908,7 +1908,7 @@ function renderSettings(draft = state.desktop) {
         <p class="muted">${tx('app_changes_summary')}</p>
       </details>
       <div class="row">
-        <button class="with-icon" data-act="open-url" data-url="https://apler.ee/">${actionIcon('open')}apler.ee</button>
+        <button class="with-icon" data-act="open-url" data-url="https://aleks-r.com/">${actionIcon('open')}aleks-r.com</button>
         <button class="with-icon" data-act="about-licenses">${actionIcon('info')}${tx('app_licenses')}</button>
       </div>
     </section>`;
