@@ -11,6 +11,7 @@ On Windows, several popular tools of this kind keep everyday features behind a p
 - [Laravel Herd](https://herd.laravel.com/) has a free version, but MySQL, PostgreSQL, Redis and mail catching are part of Herd Pro, $99 a year.
 - [ServBay](https://www.servbay.com/pricing) is free for up to 5 websites. The mail server and scheduled backups need Pro, $59 a year.
 - [Laragon](https://laragon.org/pricing) is free for non-commercial use. A commercial license starts at $49 a year.
+- [FlyEnv](https://flyenv.com/license.html) is open source, but without a license it manages up to 3 sites. A license is a one-time $10 per device, or free for contributors.
 
 Apler DevStack has one edition with everything in it. There is no site limit, and commercial use is free too. Help yourself.
 
