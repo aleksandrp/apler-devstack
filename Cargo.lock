@@ -940,7 +940,7 @@ dependencies = [
 
 [[package]]
 name = "devstack-app"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "devstack-core",
  "dirs 5.0.1",
@@ -956,7 +956,7 @@ dependencies = [
 
 [[package]]
 name = "devstack-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -966,7 +966,7 @@ dependencies = [
 
 [[package]]
 name = "devstack-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "dirs 5.0.1",
