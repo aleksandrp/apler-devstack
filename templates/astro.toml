@@ -1,0 +1,39 @@
+name = "astro"
+label = "Astro"
+description = "Astro starter for websites, blogs and documentation, with a local .test development server."
+language = "javascript"
+proxy = "{port}"
+dev = "\"{project_node}\" node_modules/astro/bin/astro.mjs dev --host 127.0.0.1 --port {port}"
+
+[vars]
+port = "auto"
+
+[[steps]]
+do = "run"
+cmd = "npx --yes create-astro@5.3.2 . --template minimal --install --no-git --no-ai --yes"
+
+[[steps]]
+do = "require_file"
+file = "src/pages/index.astro"
+
+[[steps]]
+do = "require_file"
+file = "node_modules/astro/bin/astro.mjs"
+
+[[steps]]
+do = "write"
+file = "astro.config.mjs"
+content = '''
+import { defineConfig } from 'astro/config';
+
+export default defineConfig({
+  server: {
+    allowedHosts: ['{domain}'],
+  },
+  vite: {
+    server: {
+      strictPort: true,
+    },
+  },
+});
+'''

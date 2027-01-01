@@ -1,0 +1,99 @@
+/* Adminer design Devstack */
+html:has(body.devstack-system), html:has(body.devstack-light), html:has(body.devstack-dark) {
+  --bg: #f7f8f5;
+  --fg: #1d2c25;
+  --dim: #edf2ee;
+  --lit: #e4efe7;
+  --panel: #fff;
+  --line: #dbe5dd;
+  --accent: #245c47;
+  --muted: #52645a;
+  --action-bg: #245c47;
+  --action-text: #fff;
+  --shadow: 0 8px 26px rgb(24 56 37 / .07);
+}
+html:has(body.devstack-dark) {
+  --bg: #161d19;
+  --fg: #edf3ef;
+  --dim: #23312a;
+  --lit: #2b4034;
+  --panel: #202a24;
+  --line: #35463b;
+  --accent: #a7dbc0;
+  --muted: #a9baaf;
+  --action-bg: #a7dbc0;
+  --action-text: #172a20;
+  --shadow: 0 8px 26px rgb(0 0 0 / .2);
+}
+@media (prefers-color-scheme: dark) {
+  html:has(body.devstack-system) {
+    --bg: #161d19;
+    --fg: #edf3ef;
+    --dim: #23312a;
+    --lit: #2b4034;
+    --panel: #202a24;
+    --line: #35463b;
+    --accent: #a7dbc0;
+    --muted: #a9baaf;
+    --action-bg: #a7dbc0;
+    --action-text: #172a20;
+    --shadow: 0 8px 26px rgb(0 0 0 / .2);
+  }
+}
+body { font: 14px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+h1, h2, #breadcrumb { border-color: var(--line); background: var(--bg); color: var(--fg); }
+h1 { font-weight: 650; letter-spacing: -.025em; }
+h2 { font-weight: 600; }
+h3 { font-weight: 550; }
+a, a:visited, button.link { color: var(--accent); }
+a:link:hover, a:visited:hover, button.link:hover { color: var(--accent); text-underline-offset: 3px; }
+#menu { background: var(--bg); }
+#menu h1, #menu p { margin-inline: 12px; }
+#menu h1 a { display: inline-flex; align-items: center; gap: 7px; }
+#menu p, #logins, #tables { border-color: var(--line); }
+#dbs select { max-width: 100%; }
+#content { padding-bottom: 28px; }
+#breadcrumb #jump input[type="search"] { border-color: var(--line); }
+table, td, th, .column, fieldset { border-color: var(--line); }
+td, th { padding: .44rem .63rem; }
+th, thead th { font-weight: 600; }
+table:not(.layout) > tbody { background: var(--panel); }
+input:not([type="radio"],[type="checkbox"],[type="range"]), select, textarea {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+  border-radius: 7px;
+  font: inherit;
+  padding: 5px 8px;
+}
+input[type="submit"], button:not(.link) {
+  border: 1px solid var(--line);
+  color: var(--accent);
+  background: var(--dim);
+  border-radius: 7px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 550;
+}
+input:is([type="submit"]):hover, button:not(.link):hover { background: var(--lit); }
+input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+body:has(input[name="auth[password]"]) #content {
+  box-sizing: border-box;
+  max-width: 700px;
+  padding: 22px clamp(16px, 4vw, 30px) 30px;
+  margin-block: 22px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+body:has(input[name="auth[password]"]) #content h2 { background: none; margin: 0; padding: 0 0 .5em; }
+body:has(input[name="auth[password]"]) #content input[type="submit"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+

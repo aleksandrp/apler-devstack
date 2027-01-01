@@ -1,0 +1,15 @@
+name = "mailpit"
+title = "Mailpit"
+version = "1.34.0"
+
+[source]
+url = "https://github.com/axllent/mailpit/releases/download/v1.34.0/mailpit-windows-amd64.zip"
+sha256 = "8f080d41374bf22686606374a0a483c8563c1bf29ae078179792392ff8c911d7"
+
+[run]
+create_data_dir = true
+start = "./mailpit.exe --listen 127.0.0.1:{port} --smtp 127.0.0.1:2525 --database {data}/messages.db"
+port = 8025
+extra_ports = [2525]
+
+

@@ -1,0 +1,12 @@
+name = "blank"
+label = "Blank PHP site"
+description = "Folder and local domain for a blank site."
+
+[[steps]]
+do = "write"
+file = "index.php"
+content = "<?php phpinfo();\n"
+
+[[steps]]
+do = "note"
+text = "Open {url}"

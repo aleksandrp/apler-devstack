@@ -1,0 +1,55 @@
+name = "payload"
+label = "Payload"
+description = "Next.js headless CMS with TypeScript and local SQLite. Devstack can install a compatible Node.js runtime."
+language = "javascript"
+proxy = "{port}"
+dev = "\"{payload_node}\" app/node_modules/next/dist/bin/next dev app --webpack --hostname 127.0.0.1 --port {port}"
+
+[vars]
+port = "auto"
+payload_node = "node"
+
+[[steps]]
+do = "run"
+cmd = "npx --yes create-payload-app@3.94.1 --name app --template blank --db sqlite --db-connection-string file:./payload.db --use-npm --no-agent --no-git --no-deps"
+
+[[steps]]
+do = "require_file"
+file = "app/package.json"
+
+[[steps]]
+do = "env_set"
+file = "app/.npmrc"
+set = { legacy-peer-deps = "false" }
+
+[[steps]]
+do = "run"
+cmd = "npm --prefix app install --engine-strict --no-audit --no-fund"
+
+[[steps]]
+do = "require_file"
+file = "app/node_modules/payload/package.json"
+
+[[steps]]
+do = "write"
+file = ".apler-payload-origin.cjs"
+content = '''
+const { readFileSync, writeFileSync } = require('node:fs');
+const file = 'app/next.config.ts';
+const source = readFileSync(file, 'utf8');
+const opening = 'const nextConfig: NextConfig = {';
+if (!source.includes(opening)) throw new Error('Could not configure the Payload development origin');
+writeFileSync(file, source.replace(opening, opening + '\n  allowedDevOrigins: [' + JSON.stringify(process.argv[2]) + '],'));
+'''
+
+[[steps]]
+do = "run"
+cmd = "node .apler-payload-origin.cjs {domain}"
+
+[[steps]]
+do = "remove"
+path = ".apler-payload-origin.cjs"
+
+[[steps]]
+do = "note"
+text = "Create the first administrator at {url}/admin."

@@ -1,0 +1,27 @@
+name = "postgres18"
+title = "PostgreSQL 18"
+version = "18.7"
+notes = "PostgreSQL is installed. Run apler-ds start postgres18. Find the credentials in Databases."
+
+[source]
+url = "https://get.enterprisedb.com/postgresql/postgresql-18.7-2-windows-x64-binaries.zip"
+sha256 = "74f3740a2e7844118857f297c2067d226f8f2b0652de96022ce54bb27cd60a79"
+strip_prefix = "pgsql"
+
+[db]
+kind = "postgres"
+user = "postgres"
+
+[run]
+init = "bin/initdb.exe -D {data} -U {db_user} -A scram-sha-256 -E UTF8 --locale=C --pwfile={conf}/pwfile"
+start = "bin/postgres.exe -D {data} -p {port} -c listen_addresses=127.0.0.1"
+stop = "bin/pg_ctl.exe stop -D {data} -m fast"
+port = 5433
+startup_timeout = 90
+ready_log = "ready to accept connections"
+
+# Temporary administrator password file for initdb, removed after initialization.
+[[config]]
+file = "pwfile"
+content = "{db_password}"
+init_only = true

@@ -1,0 +1,12 @@
+name = "memcached"
+title = "Memcached"
+version = "1.6.45"
+
+[source]
+url = "https://codeload.github.com/nono303/memcached/zip/e78f75a8f8606409a090a1a88a682a1f9be47c20"
+sha256 = "380362e17c7454d91b9ebcdbfafa835fa5fda4d8ee2dfb5d4bb7e1293b7bfc59"
+strip_prefix = "memcached-e78f75a8f8606409a090a1a88a682a1f9be47c20/libevent-2.1/x64"
+
+[run]
+start = "./memcached.exe -l 127.0.0.1 -p {port} -U 0 -m 64"
+port = 11211

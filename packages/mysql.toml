@@ -1,0 +1,46 @@
+# MySQL 8.4 LTS from the noinstall ZIP. Port 3307 avoids a conflict with MariaDB.
+# Requires Microsoft Visual C++ Redistributable x64. Update the version and URL if necessary.
+# Archives are available at downloads.mysql.com/archives. To use one locally, run apler-ds pkg install mysql --from archive.zip.
+name = "mysql"
+version = "8.4.11"
+notes = "MySQL is installed. Run apler-ds start mysql. Find the root credentials in Databases."
+
+[source]
+url = "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.11-winx64.zip"
+fallback_urls = ["https://downloads.mysql.com/archives/get/p/23/file/mysql-8.4.11-winx64.zip"]
+sha256 = "a492371d687d2bab088b0062581144a0044b8964baefdf4faa579292b423d25c"
+strip_prefix = "auto"
+
+[db]
+kind = "mysql"
+user = "root"
+
+[run]
+init = "bin/mysqld.exe --defaults-file={conf}/my.ini --initialize-insecure --console"
+start = "bin/mysqld.exe --defaults-file={conf}/my.ini --console"
+stop = "bin/mysqladmin.exe --protocol=tcp --host=127.0.0.1 --port={port} --user={db_user} --password={db_password} shutdown"
+port = 3307
+startup_timeout = 120
+ready_log = "ready for connections"
+
+[[config]]
+file = "my.ini"
+content = '''
+[mysqld]
+basedir={root}
+datadir={data}
+port={port}
+bind-address=127.0.0.1
+mysqlx=OFF
+character-set-server=utf8mb4
+collation-server=utf8mb4_unicode_ci
+# Allow root@localhost to connect over TCP to 127.0.0.1 after initialization.
+max_connections=50
+max_connect_errors=1000000
+max_allowed_packet=64M
+innodb_buffer_pool_size=128M
+performance_schema=OFF
+
+[client]
+port={port}
+'''

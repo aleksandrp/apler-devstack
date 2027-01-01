@@ -1,0 +1,25 @@
+[package]
+name = "devstack-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+reqwest.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+hex.workspace = true
+zip.workspace = true
+minijinja.workspace = true
+dirs.workspace = true
+sysinfo.workspace = true
+rcgen.workspace = true
+time.workspace = true
+mysql.workspace = true
+postgres.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+webpki-roots.workspace = true

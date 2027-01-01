@@ -1,0 +1,26 @@
+{
+  "productName": "Apler DevStack",
+  "identifier": "ee.apler.devstack",
+  "build": {
+    "frontendDist": "./ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJCRUZCQ0Q0RTlDMzlDRTgKUldUb25NUHAxTHp2SzlFTFFBaG1xREJmVHdoQVVMcVc1VGVOemRiZWJraVVGRlFsQzdSR3ZGNUwK",
+      "endpoints": ["https://github.com/aleksandrp/apler-devstack/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.png", "icons/icon.ico"]
+  }
+}

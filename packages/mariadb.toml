@@ -1,0 +1,48 @@
+# Portable MariaDB with a 128 MB buffer and performance_schema disabled.
+# The documented download URL is downloads.mariadb.org/rest-api/mariadb/<version>/<file>.
+# If the version is unavailable, update the version, download URL, and SHA-256 from the same site.
+name = "mariadb"
+version = "11.4.9"
+notes = "MariaDB is installed. Run apler-ds start mariadb. Find the root credentials in Databases."
+
+[source]
+url = "https://downloads.mariadb.org/rest-api/mariadb/11.4.9/mariadb-11.4.9-winx64.zip"
+sha256 = "802f9f40a9dca774a3ba62f39c21093942954f178d6d7d458dc51453929bcdda"
+strip_prefix = "auto"
+
+[db]
+kind = "mariadb"
+user = "root"
+
+[run]
+init = "bin/mariadb-install-db.exe --datadir={data}"
+start = "bin/mariadbd.exe --defaults-file={conf}/my.ini --console"
+stop = "bin/mariadb-admin.exe --protocol=tcp --host=127.0.0.1 --port={port} --user={db_user} --password={db_password} shutdown"
+port = 3306
+startup_timeout = 90
+ready_log = "ready for connections"
+
+[[config]]
+file = "my.ini"
+content = '''
+[mysqld]
+basedir={root}
+datadir={data}
+port={port}
+bind-address=127.0.0.1
+character-set-server=utf8mb4
+collation-server=utf8mb4_unicode_ci
+skip-name-resolve
+max_connections=50
+max_connect_errors=1000000
+max_allowed_packet=64M
+innodb_buffer_pool_size=128M
+innodb_flush_log_at_trx_commit=2
+key_buffer_size=16M
+tmp_table_size=32M
+performance_schema=OFF
+
+[client]
+port={port}
+default-character-set=utf8mb4
+'''

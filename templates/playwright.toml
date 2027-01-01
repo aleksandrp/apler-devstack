@@ -1,0 +1,70 @@
+name = "playwright"
+label = "Playwright"
+description = "Interactive browser tests with Playwright UI and a sample test for Microsoft Edge."
+language = "javascript"
+proxy = "{port}"
+dev = "\"{project_node}\" node_modules/@playwright/test/cli.js test --ui --ui-host 127.0.0.1 --ui-port {port}"
+
+[vars]
+port = "auto"
+
+[[steps]]
+do = "write"
+file = "package.json"
+content = '''
+{
+  "name": "devstack-playwright",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
+'''
+
+[[steps]]
+do = "write"
+file = "playwright.config.js"
+content = '''
+const { defineConfig } = require('@playwright/test');
+
+module.exports = defineConfig({
+  testDir: './tests',
+  use: {
+    channel: 'msedge',
+    baseURL: process.env.BASE_URL,
+    trace: 'retain-on-failure',
+  },
+});
+'''
+
+[[steps]]
+do = "write"
+file = "tests/example.spec.js"
+content = '''
+const { test, expect } = require('@playwright/test');
+
+test('complete a task', async ({ page }) => {
+  await page.setContent('<label><input type="checkbox"> Run a browser test</label>');
+  const task = page.getByRole('checkbox', { name: 'Run a browser test' });
+  await expect(task).not.toBeChecked();
+  await task.check();
+  await expect(task).toBeChecked();
+});
+'''
+
+[[steps]]
+do = "write"
+file = ".gitignore"
+content = '''
+node_modules/
+test-results/
+playwright-report/
+'''
+
+[[steps]]
+do = "run"
+cmd = "npm install --include=dev --no-fund --no-audit"

@@ -1,0 +1,21 @@
+name = "vue"
+label = "Vue (Vite)"
+description = "A Vue (Vite) project with Vite and a local domain. Requires Node.js and npm."
+proxy = "{port}"
+dev = "npm run dev -- --host 127.0.0.1 --port {port} --strictPort"
+
+[vars]
+port = "5173"
+template = "vue"
+
+[[steps]]
+do = "run"
+cmd = "npm create vite@latest . -- --template {template}"
+
+[[steps]]
+do = "run"
+cmd = "npm install"
+
+[[steps]]
+do = "note"
+text = "The Vite dev server runs as node-{name} on port {port}. Open {url}."

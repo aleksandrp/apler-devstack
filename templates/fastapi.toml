@@ -1,0 +1,32 @@
+name = "fastapi"
+language = "python"
+label = "FastAPI"
+description = "FastAPI project with a sample endpoint and documentation at /docs."
+proxy = "{port}"
+dev = "{venv_python} -m uvicorn main:app --host 127.0.0.1 --port {port}"
+
+[vars]
+port = "auto"
+
+[[steps]]
+do = "run"
+cmd = "uv venv --no-python-downloads --python \">=3.12,<3.15\" .venv"
+
+[[steps]]
+do = "write"
+file = "requirements.txt"
+content = "fastapi>=0.115,<1\nuvicorn>=0.34,<1\n"
+
+[[steps]]
+do = "run"
+cmd = "uv pip install --python {venv_python} -r requirements.txt"
+
+[[steps]]
+do = "write"
+file = "main.py"
+content = "from fastapi import FastAPI\n\napp = FastAPI()\n\n\n@app.get(\"/\")\ndef home():\n    return {\"status\": \"ok\"}\n"
+
+[[steps]]
+do = "note"
+text = "FastAPI documentation: {url}/docs"
+

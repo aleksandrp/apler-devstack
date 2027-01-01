@@ -1,0 +1,107 @@
+name = "node-red"
+label = "Node-RED"
+description = "Visual workflows with a sample that sends mail to Mailpit."
+language = "javascript"
+proxy = "{port}"
+dev = "\"{project_node}\" node_modules/node-red/red.js --userDir . --settings settings.cjs --port {port}"
+
+[vars]
+port = "auto"
+
+[[steps]]
+do = "write"
+file = "settings.cjs"
+content = '''
+function localHost(req, res, next) {
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(req.headers.host || '')) next();
+  else res.sendStatus(403);
+}
+module.exports = {
+  uiHost: '127.0.0.1',
+  flowFile: 'flows.json',
+  httpAdminMiddleware: localHost,
+  httpNodeMiddleware: localHost,
+};
+'''
+
+[[steps]]
+do = "write"
+file = "flows.json"
+content = '''
+[
+  {
+    "id": "demo",
+    "type": "tab",
+    "label": "Mailpit demo"
+  },
+  {
+    "id": "entry",
+    "type": "http in",
+    "z": "demo",
+    "name": "POST /mailpit-demo",
+    "url": "/mailpit-demo",
+    "method": "post",
+    "x": 130,
+    "y": 100,
+    "wires": [
+      [
+        "sender",
+        "response"
+      ]
+    ]
+  },
+  {
+    "id": "sender",
+    "type": "change",
+    "z": "demo",
+    "name": "Set sender",
+    "rules": [{ "t": "set", "p": "from", "pt": "msg", "to": "devstack@example.test", "tot": "str" }],
+    "x": 340,
+    "y": 70,
+    "wires": [["mail"]]
+  },
+  {
+    "id": "mail",
+    "type": "e-mail",
+    "z": "demo",
+    "name": "test@example.test",
+    "server": "127.0.0.1",
+    "port": "2525",
+    "secure": false,
+    "authtype": "NONE",
+    "dname": "Mailpit",
+    "x": 570,
+    "y": 70,
+    "wires": []
+  },
+  {
+    "id": "response",
+    "type": "http response",
+    "z": "demo",
+    "name": "Accepted",
+    "statusCode": "202",
+    "headers": {},
+    "x": 400,
+    "y": 130,
+    "wires": []
+  }
+]
+'''
+
+[[steps]]
+do = "write"
+file = "package.json"
+content = '''
+{
+  "name": "node-red",
+  "private": true,
+  "dependencies": {
+    "node-red": "5.0.10",
+    "node-red-node-email": "5.2.5"
+  }
+}
+'''
+
+[[steps]]
+do = "run"
+cmd = "npm install --no-fund"

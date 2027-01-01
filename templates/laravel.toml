@@ -1,0 +1,7 @@
+name = "laravel"
+label = "Laravel"
+description = "Plain Laravel or an official starter kit with authentication."
+docroot = "public"
+laravel = true
+database = true
+# LaravelOptions determines the steps based on the stack, database, and frontend build.

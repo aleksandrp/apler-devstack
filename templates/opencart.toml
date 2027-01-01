@@ -1,0 +1,112 @@
+name = "opencart"
+label = "OpenCart 4"
+description = "PHP online store with automated setup and a local MySQL or MariaDB database."
+docroot = "upload"
+database = true
+
+[[steps]]
+do = "fetch_url"
+url = "https://github.com/opencart/opencart/releases/download/4.1.0.4/opencart-4.1.0.4.zip"
+sha256 = "cdef537f5a0a7e1b4ddbe16f589dd2e80b10150a09bfbe93ce76ef2d5c3218c0"
+
+[[steps]]
+do = "unzip"
+
+[[steps]]
+do = "write"
+file = "upload/config.php"
+content = "<?php\n"
+
+[[steps]]
+do = "write"
+file = "upload/admin/config.php"
+content = "<?php\n"
+
+[[steps]]
+do = "write"
+file = "upload/system/storage/.htaccess"
+content = "Require all denied\n"
+
+[[steps]]
+do = "write"
+file = ".apler-opencart.php"
+content = '''<?php
+namespace Install;
+
+// Check the same file access the installer will use when writing its configuration.
+function is_writable(string $path): bool {
+    $file = @fopen($path, 'r+');
+    if ($file === false) {
+        return false;
+    }
+    fclose($file);
+    return true;
+}
+
+[$script, $url, $host, $port, $database, $user, $encodedArgument] = $argv;
+$password = rawurldecode($encodedArgument);
+$installerPassword = htmlspecialchars($password, ENT_QUOTES, 'UTF-8');
+if (str_starts_with($installerPassword, '--')) {
+    $installerPassword = '&#45;' . substr($installerPassword, 1);
+}
+$adminPassword = bin2hex(random_bytes(10));
+$arguments = [
+    '--username', 'admin', '--password', $adminPassword,
+    '--email', 'admin@{domain}', '--http_server', $url . '/',
+    '--language', 'en-gb', '--db_driver', 'mysqli',
+    '--db_hostname', $host, '--db_port', $port,
+    '--db_database', $database, '--db_username', $user,
+    '--db_password', $installerPassword,
+];
+
+// Load the distribution installer, then call its CLI action with already escaped arguments.
+$installer = __DIR__ . '/upload/install/cli_install.php';
+$_SERVER['argv'] = [$installer, 'usage'];
+ob_start();
+require $installer;
+ob_end_clean();
+
+$result = $controller->install($arguments);
+echo $result;
+if (!str_contains($result, 'SUCCESS! OpenCart successfully installed')) {
+    exit(1);
+}
+
+foreach (['upload/config.php', 'upload/admin/config.php'] as $config) {
+    $path = __DIR__ . '/' . $config;
+    $contents = file_get_contents($path);
+    if ($contents === false || !str_contains($contents, "define('DB_DATABASE'")) {
+        fwrite(STDERR, "OpenCart installation did not write its configuration.\n");
+        exit(1);
+    }
+    // The upstream installer decodes the password for SQL but writes the encoded value to the config.
+    if ($installerPassword !== $password) {
+        $encoded = "define('DB_PASSWORD', '" . addslashes($installerPassword) . "');";
+        $actual = "define('DB_PASSWORD', " . var_export($password, true) . ");";
+        $contents = str_replace($encoded, $actual, $contents, $replacements);
+        if ($replacements !== 1 || file_put_contents($path, $contents) === false) {
+            fwrite(STDERR, "Could not save the OpenCart database password in the configuration.\n");
+            exit(1);
+        }
+    }
+}
+if (file_put_contents(__DIR__ . '/opencart-admin.txt', "Username: admin\nPassword: " . $adminPassword . "\n") === false) {
+    exit(1);
+}
+'''
+
+[[steps]]
+do = "run"
+cmd = 'php .apler-opencart.php "{url}" "{db_host}" "{db_port}" "{db}" "{db_user}" "{db_pass_url}"'
+
+[[steps]]
+do = "remove"
+path = ".apler-opencart.php"
+
+[[steps]]
+do = "remove"
+path = "upload/install"
+
+[[steps]]
+do = "note"
+text = "Admin panel: {url}/admin/"

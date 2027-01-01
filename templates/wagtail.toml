@@ -1,0 +1,53 @@
+name = "wagtail"
+language = "python"
+label = "Wagtail"
+description = "Wagtail CMS with a page editor and SQLite."
+proxy = "{port}"
+dev = "{venv_python} manage.py runserver 127.0.0.1:{port} --noreload --settings=config.settings.dev"
+
+[vars]
+port = "auto"
+version = "7.4"
+wagtail_requirement = "wagtail>=7.4,<7.5"
+
+[[steps]]
+do = "run"
+cmd = "uv venv --no-python-downloads --python \">=3.12,<3.15\" .venv"
+
+[[steps]]
+do = "run"
+cmd = "uv pip install --python {venv_python} \"{wagtail_requirement}\""
+
+[[steps]]
+do = "run"
+cmd = "{venv_python} -m wagtail.bin.wagtail start config ."
+
+[[steps]]
+do = "run"
+cmd = "uv pip install --python {venv_python} -r requirements.txt"
+
+[[steps]]
+do = "write"
+file = ".apler-configure.py"
+content = "from pathlib import Path\npath = Path('config/settings/dev.py')\nwith path.open(\"a\", encoding=\"utf-8\") as f:\n    f.write(\"\\n# Apler Devstack\\nALLOWED_HOSTS = ['{domain}', 'localhost', '127.0.0.1']\\nUSE_X_FORWARDED_HOST = True\\nSECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')\\nCSRF_TRUSTED_ORIGINS = ['{url}']\\nWAGTAILADMIN_BASE_URL = '{url}'\\n\")\n"
+
+[[steps]]
+do = "run"
+cmd = "{venv_python} .apler-configure.py"
+
+[[steps]]
+do = "remove"
+path = ".apler-configure.py"
+
+[[steps]]
+do = "run"
+cmd = "{venv_python} manage.py migrate --noinput --settings=config.settings.dev"
+
+[[steps]]
+do = "django_admin"
+settings = "config.settings.dev"
+
+[[steps]]
+do = "note"
+text = "Admin panel: {url}/admin/"
+

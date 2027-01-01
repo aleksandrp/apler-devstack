@@ -1,0 +1,19 @@
+{
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "publisher": "Apler",
+    "homepage": "https://apler.ee/",
+    "resources": { "bundle/apler-ds.exe": "apler-ds.exe" },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "languages": ["English", "Russian", "German", "Spanish", "French", "Swedish", "Norwegian", "Polish"]
+      }
+    }
+  }
+}

@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apler DevStack</title>
+  <script src="preferences.js"></script>
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><img class="brand-logo" src="app-icon.svg" alt=""><span>Apler DevStack</span></div>
+      <nav id="nav" aria-label="Sections" data-i18n-aria-label="sections">
+        <button data-tab="sites" class="active" aria-current="page"><span data-i18n="sites">Sites</span></button>
+        <button data-tab="services"><span data-i18n="services">Services</span></button>
+        <button data-tab="db"><span data-i18n="databases">Databases</span></button>
+        <button data-tab="environment"><span data-i18n="environment">Environment</span></button>
+        <button data-tab="log"><span data-i18n="journal">Activity log</span> <i id="busy-dot" hidden></i></button>
+        <button data-tab="debug" id="nav-debug" hidden><span data-i18n="diagnostics">Diagnostics</span></button>
+        <button data-tab="settings" class="nav-icon" aria-label="Settings" data-i18n-aria-label="settings" title="Settings" data-i18n-title="settings"><span class="ui-icon" aria-hidden="true">&#xE713;</span></button>
+      </nav>
+      <div id="bulk-actions" class="bulk-actions" role="group" aria-label="Bulk actions" data-i18n-aria-label="bulk_actions">
+        <button type="button" class="bulk-btn" data-act="all" data-do="start" data-task title="Start all" data-i18n-title="bulk_start_hint" aria-label="Start all" data-i18n-aria-label="start_all"><span class="ui-icon" aria-hidden="true">&#xE768;</span></button>
+        <button type="button" class="bulk-btn" data-act="all" data-do="restart" data-task title="Restart all" data-i18n-title="bulk_restart_hint" aria-label="Restart all" data-i18n-aria-label="restart_all"><span class="ui-icon" aria-hidden="true">&#xE72C;</span></button>
+        <button type="button" class="bulk-btn" data-act="all" data-do="stop" data-task title="Stop all" data-i18n-title="bulk_stop_hint" aria-label="Stop all" data-i18n-aria-label="stop_all"><span class="ui-icon" aria-hidden="true">&#xE71A;</span></button>
+      </div>
+      <div class="topbar-actions"><span class="foot" id="foot"></span></div>
+    </div>
+    <div id="task-bar" class="task-bar" hidden>
+      <span class="task-bar-mark" aria-hidden="true"></span>
+      <span id="task-bar-text" role="status"></span>
+      <button type="button" class="sm ghost" data-act="site-open-log" data-i18n="journal">Activity log</button>
+      <button type="button" id="task-bar-close" class="sm ghost" data-act="task-bar-close" aria-label="Close" data-i18n-aria-label="close" hidden><span class="ui-icon" aria-hidden="true">&#xE711;</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-services" class="tab" hidden>
+      <div class="head"><h2 data-i18n="services">Services</h2></div>
+      <p class="empty" data-i18n="loading_services">Loading services…</p>
+    </section>
+    <section id="tab-db" class="tab" hidden></section>
+    <section id="tab-sites" class="tab">
+      <div class="cockpit">
+      <div class="cockpit-main">
+      <div class="head page-heading">
+        <div>
+          <h2 data-i18n="sites">Sites</h2>
+        </div>
+        <div class="row">
+          <button class="with-icon" data-act="attach-open" data-task><span class="ui-icon" aria-hidden="true">&#xE8B7;</span><span data-i18n="attach_project">Connect project</span></button>
+          <button class="with-icon primary" data-act="ns-open" data-task><span class="ui-icon" aria-hidden="true">&#xE710;</span><span data-i18n="new_site">New site</span></button>
+        </div>
+      </div>
+      <div id="site-progress-slot"></div>
+      <div id="site-toolbar" class="site-toolbar" hidden>
+        <label class="search-field"><span class="ui-icon" aria-hidden="true">&#xE721;</span><input type="search" id="site-search" placeholder="Name, domain or folder" data-i18n-placeholder="search_sites" data-i18n-aria-label="search_sites"></label>
+        <div class="view-switch" role="group" aria-label="View" data-i18n-aria-label="site_view">
+          <button id="site-view-list" type="button" data-act="site-view" data-view="list" aria-pressed="true" title="List" data-i18n-title="site_view_list" aria-label="List" data-i18n-aria-label="site_view_list"><span class="ui-icon" aria-hidden="true">&#xE8FD;</span></button>
+          <button id="site-view-compact" type="button" data-act="site-view" data-view="compact" aria-pressed="false" title="Compact" data-i18n-title="site_compact" aria-label="Compact" data-i18n-aria-label="site_compact"><span class="ui-icon" aria-hidden="true">&#xE700;</span></button>
+          <button id="site-view-cards" type="button" data-act="site-view" data-view="cards" aria-pressed="false" title="Cards" data-i18n-title="site_view_cards" aria-label="Cards" data-i18n-aria-label="site_view_cards"><span class="ui-icon" aria-hidden="true">&#xE80A;</span></button>
+        </div>
+        <div class="site-filters">
+          <select id="site-filter" data-i18n-aria-label="project_stack">
+            <option value="" data-i18n="all_stacks">All stacks</option>
+            <option value="php">PHP</option>
+            <option value="js">JavaScript / TypeScript</option>
+            <option value="python">Python</option>
+            <option value="html">HTML</option>
+            <option value="proxy" data-i18n="proxy">proxy</option>
+          </select>
+          <select id="site-sort" data-i18n-aria-label="site_sort">
+            <option value="name" data-i18n="name">Name</option>
+            <option value="recent" data-i18n="site_recent">Recently opened</option>
+          </select>
+          <select id="site-grouping" data-i18n-aria-label="site_grouping">
+            <option value="" data-i18n="site_no_groups">No groups</option>
+            <option value="stack" data-i18n="project_stack">Stack</option>
+            <option value="client" data-i18n="site_client">Client</option>
+          </select>
+          <output id="visible-sites" class="muted small" aria-live="polite"></output>
+        </div>
+      </div>
+      <div id="site-list" class="site-list"><p class="empty" data-i18n="loading">Loading…</p></div>
+      <section id="local-tools" aria-labelledby="local-tools-title" hidden>
+        <div class="section-heading">
+          <h2 id="local-tools-title" data-i18n="local_tools">Local tools</h2>
+          <output id="visible-tools" class="muted small" aria-live="polite"></output>
+        </div>
+        <div id="local-tool-list" class="site-list"></div>
+        <div class="row" id="local-tool-buttons"></div>
+      </section>
+      </div>
+      <aside class="cockpit-side" aria-label="Services" data-i18n-aria-label="services">
+        <section class="card rack" id="rack"></section>
+        <section class="tail">
+          <div class="tail-head"><h3 data-i18n="journal">Activity log</h3><button class="sm ghost" data-act="tail-open" data-i18n="open">Open</button></div>
+          <pre id="tail" tabindex="0"></pre>
+        </section>
+      </aside>
+      </div>
+    </section>
+    <section id="tab-environment" class="tab" hidden>
+      <div class="head"><h2 data-i18n="environment">Environment</h2></div>
+      <div id="environment-nav" class="section-nav" role="group" data-i18n-aria-label="sections">
+        <button type="button" data-act="env-section" data-section="services" aria-pressed="true"><span class="ui-icon" aria-hidden="true">&#xE9D9;</span><span data-i18n="environment_services">Services &amp; ports</span></button>
+        <button type="button" data-act="env-section" data-section="php" aria-pressed="false"><span class="ui-icon" aria-hidden="true">&#xE943;</span><span>PHP</span></button>
+        <button type="button" data-act="env-section" data-section="runtimes" aria-pressed="false"><span class="ui-icon" aria-hidden="true">&#xE756;</span><span>Node.js / Python</span></button>
+        <button type="button" data-act="env-section" data-section="network" aria-pressed="false"><span class="ui-icon" aria-hidden="true">&#xE72E;</span><span data-i18n="https_hosts">HTTPS &amp; hosts</span></button>
+        <button type="button" data-act="env-section" data-section="tools" aria-pressed="false"><span class="ui-icon" aria-hidden="true">&#xEA86;</span><span data-i18n="tools">Tools</span></button>
+        <button type="button" data-act="env-section" data-section="updates" aria-pressed="false"><span class="ui-icon" aria-hidden="true">&#xE72C;</span><span data-i18n="environment_updates">Updates</span></button>
+      </div>
+      <div id="environment-content"></div>
+    </section>
+    <section id="tab-settings" class="tab" hidden></section>
+    <section id="tab-log" class="tab" hidden>
+      <div class="head"><h2 data-i18n="journal">Activity log</h2><div class="row"><span id="task-title" class="muted"></span><button data-act="clear-log" class="with-icon ghost"><span class="ui-icon" aria-hidden="true">&#xE74D;</span><span data-i18n="clear">Clear</span></button></div></div>
+      <pre id="log" class="console"></pre>
+    </section>
+    <section id="tab-debug" class="tab" hidden>
+      <div class="head"><h2 data-i18n="diagnostics">Diagnostics</h2></div>
+      <p class="muted" data-i18n="diagnostics_help">The report includes ports, services, PHP versions, configuration, hosts and logs. Passwords and keys are excluded.</p>
+      <div class="row">
+        <button data-act="debug-collect" class="with-icon primary"><span class="ui-icon" aria-hidden="true">&#xE9F9;</span><span data-i18n="collect_report">Generate and copy report</span></button>
+        <button data-act="debug-copy" class="with-icon ghost"><span class="ui-icon" aria-hidden="true">&#xE8C8;</span><span data-i18n="copy_again">Copy again</span></button>
+        <button data-act="debug-folder" class="with-icon ghost"><span class="ui-icon" aria-hidden="true">&#xE8B7;</span><span data-i18n="log_folder">Open log folder</span></button>
+      </div>
+      <div id="debug-status" class="muted" style="margin:.6rem 0"></div>
+      <pre id="debug-text" class="console" tabindex="0"><span class="muted" data-i18n="report_placeholder">The report will appear here</span></pre>
+    </section>
+  </main>
+
+  <dialog id="attach-project" aria-labelledby="attach-title">
+    <form id="attach-form">
+      <h3 id="attach-title" data-i18n="attach_project">Connect project</h3>
+      <button type="button" class="with-icon attach-discover" data-act="site-discover"><span class="ui-icon" aria-hidden="true">&#xE721;</span><span data-i18n="discover_projects">Find projects</span></button>
+      <label id="attach-candidates-field" hidden><span data-i18n="discover_projects">Find projects</span><select id="attach-candidates"></select></label>
+      <label for="attach-path" data-i18n="folder">Folder</label>
+      <div class="pwrow">
+        <input id="attach-path" required aria-label="Folder" data-i18n-aria-label="folder">
+        <button type="button" data-act="attach-pick" data-i18n="browse">Browse</button>
+        <button type="button" data-act="attach-detect" data-i18n="check">Check</button>
+      </div>
+      <p id="attach-status" class="muted small" role="status"></p>
+      <div class="row2">
+        <label><span data-i18n="project_name">Name</span><input id="attach-name" required pattern="[a-z0-9\-]+" autocomplete="off"></label>
+        <label><span data-i18n="address">Address</span><input id="attach-domain" required placeholder="example.test" autocomplete="off"></label>
+      </div>
+      <label><span data-i18n="site_document_root">Document root</span><input id="attach-root" placeholder="." autocomplete="off"></label>
+      <label><span data-i18n="project_stack">Stack</span>
+        <select id="attach-mode">
+          <option value="php">PHP</option><option value="static">HTML</option><option value="proxy" data-i18n="proxy">Proxy</option>
+        </select>
+      </label>
+      <label id="attach-php-option"><span data-i18n="php_version">PHP version</span><select id="attach-php"></select></label>
+      <div id="attach-proxy-options" hidden>
+        <label><span data-i18n="attach_command">Development command (optional)</span><input id="attach-command" autocomplete="off" placeholder="npm run dev -- --port {port}"></label>
+        <label><span data-i18n="port">Port</span><input id="attach-port" type="number" min="1" max="65535"></label>
+        <p class="muted small" data-i18n="attach_proxy_help">Enter a local port, or use {port} in the command to select a free port.</p>
+      </div>
+      <div class="row end">
+        <button type="button" data-act="attach-close" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="primary" data-task data-i18n="attach_project">Connect project</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="site-processes" aria-labelledby="site-processes-title">
+    <h3 id="site-processes-title" data-i18n="site_jobs">Project processes</h3>
+    <div id="site-job-list"></div>
+    <form id="site-jobs-form">
+      <label><span data-i18n="site_jobs_commands">Commands (name=command, one per line)</span>
+        <textarea id="site-jobs-config" rows="5" spellcheck="false" placeholder="queue=php artisan queue:work"></textarea>
+      </label>
+      <div class="row end">
+        <button type="button" data-act="site-jobs-example">Laravel</button>
+        <button type="button" data-act="site-jobs-close" data-i18n="close">Close</button>
+        <button type="submit" class="primary" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="log-viewer" aria-labelledby="log-viewer-title">
+    <h3 id="log-viewer-title" data-i18n="journal">Activity log</h3>
+    <div class="row">
+      <select id="log-source" class="inline" aria-label="Log source" data-i18n-aria-label="log_source"></select>
+      <input id="log-search" class="inline" type="search" aria-label="Search logs" data-i18n-aria-label="log_search">
+      <label class="check-row"><input id="log-errors" type="checkbox"><span data-i18n="log_errors_only">Errors only</span></label>
+      <label class="check-row"><input id="log-follow" type="checkbox" checked><span data-i18n="log_follow">Follow</span></label>
+    </div>
+    <pre id="log-content" class="console" tabindex="0"></pre>
+    <div class="row end"><button type="button" data-act="log-close" data-i18n="close">Close</button></div>
+  </dialog>
+
+  <dialog id="site-details" aria-labelledby="site-details-title">
+    <div class="site-details-heading">
+      <h3 id="site-details-title"></h3>
+      <button type="button" data-act="site-details-close" class="sm ghost" data-i18n-aria-label="close" aria-label="Close"><span class="ui-icon" aria-hidden="true">&#xE711;</span></button>
+    </div>
+    <div id="site-details-content"></div>
+  </dialog>
+
+  <dialog id="db-prepare" aria-labelledby="db-prepare-name">
+    <h3 id="db-prepare-name"></h3>
+    <p id="db-prepare-status" role="status"></p>
+    <div class="row end" id="db-prepare-actions">
+      <button type="button" id="db-edit"></button>
+      <button type="button" class="primary" id="db-proceed"></button>
+    </div>
+  </dialog>
+  <dialog id="newsite" aria-labelledby="ns-title">
+    <form method="dialog" id="newsite-form">
+      <h3 id="ns-title" data-i18n="new_site">New site</h3>
+      <label><span data-i18n="project_name">Name (a–z, 0–9, -)</span>
+        <input id="ns-name" required pattern="[a-z0-9\-]+" placeholder="myshop" autocomplete="off">
+      </label>
+      <fieldset class="ns-choices" aria-label="Project type" data-i18n-aria-label="project_type">
+        <label><input type="radio" name="ns-mode" value="quick" checked><span data-i18n="quick_install">Quick install</span></label>
+        <label><input type="radio" name="ns-mode" value="blank"><span data-i18n="blank_project">Blank project</span></label>
+      </fieldset>
+      <fieldset id="ns-languages" class="ns-choices ns-languages" aria-label="Template language" data-i18n-aria-label="template_language">
+        <label><input type="radio" name="ns-language" value="all" checked><span data-i18n="all_languages">All</span></label>
+        <label><input type="radio" name="ns-language" value="javascript"><span>JS / TS</span></label>
+        <label><input type="radio" name="ns-language" value="php"><span>PHP</span></label>
+        <label><input type="radio" name="ns-language" value="python"><span>Python</span></label>
+      </fieldset>
+      <div class="ns-template-row newsite-grid">
+        <label><span id="ns-template-label" data-i18n="template">Template</span>
+          <select id="ns-template" required aria-describedby="ns-desc"></select>
+        </label>
+        <label id="ns-version-label" hidden><span data-i18n="template_version">Version</span>
+          <select id="ns-version"></select>
+        </label>
+      </div>
+      <div id="ns-desc" class="muted small"></div>
+      <div id="ns-laravel" hidden>
+        <fieldset class="laravel-stacks">
+          <legend data-i18n="frontend">Frontend</legend>
+          <div class="stack-grid">
+            <label class="stack-option"><input type="radio" name="laravel-stack" value="blade" checked><span><b>Blade</b><small data-i18n="plain_laravel">Plain Laravel</small></span></label>
+            <label class="stack-option"><input type="radio" name="laravel-stack" value="livewire"><span><b>Livewire</b><small data-i18n="php_flux">PHP and Flux UI</small></span></label>
+            <label class="stack-option"><input type="radio" name="laravel-stack" value="react"><span><b>React</b><small data-i18n="inertia_ts">Inertia and TypeScript</small></span></label>
+            <label class="stack-option"><input type="radio" name="laravel-stack" value="vue"><span><b>Vue</b><small data-i18n="inertia_ts">Inertia and TypeScript</small></span></label>
+            <label class="stack-option"><input type="radio" name="laravel-stack" value="svelte"><span><b>Svelte</b><small data-i18n="inertia_ts">Inertia and TypeScript</small></span></label>
+          </div>
+        </fieldset>
+        <label><span data-i18n="database">Database</span>
+          <select id="ns-laravel-db">
+            <option value="sqlite" data-i18n="sqlite_choice">SQLite · project file</option>
+            <option value="mariadb" data-i18n="local_database">Local MariaDB / MySQL</option>
+            <option value="postgres">PostgreSQL 17</option>
+            <option value="postgres18">PostgreSQL 18</option>
+            <option value="postgres19">PostgreSQL 19</option>
+          </select>
+        </label>
+        <label id="ns-laravel-build-option" class="check-row"><input type="checkbox" id="ns-laravel-build" checked aria-describedby="ns-laravel-build-hint"> <span data-i18n="build_after">Build frontend after installation</span></label>
+        <div id="ns-laravel-build-hint" class="muted small" data-i18n="build_requires_node">Building requires Node.js and npm.</div>
+      </div>
+      <div id="ns-nextjs" class="newsite-grid" hidden>
+        <label><span>JavaScript / TypeScript</span>
+          <select id="ns-next-language">
+            <option value="ts">TypeScript</option>
+            <option value="js">JavaScript</option>
+          </select>
+        </label>
+        <label><span>Router</span>
+          <select id="ns-next-router">
+            <option value="app">App Router</option>
+            <option value="no-app">Pages Router</option>
+          </select>
+        </label>
+        <label class="check-row"><input type="checkbox" id="ns-next-tailwind" checked> <span>Tailwind CSS</span></label>
+      </div>
+      <div id="ns-admin" hidden>
+        <label class="check-row"><input type="checkbox" id="ns-admin-create" checked><span data-i18n="create_admin">Create an administrator</span></label>
+        <div id="ns-admin-fields" class="newsite-grid">
+          <label><span data-i18n="admin_username">Username</span>
+            <input id="ns-admin-username" autocomplete="username" value="admin" maxlength="150" pattern="[A-Za-z0-9@.+_\-]+">
+          </label>
+          <label><span data-i18n="admin_email">Email address</span>
+            <input id="ns-admin-email" type="email" maxlength="254" autocomplete="email">
+          </label>
+          <label><span data-i18n="admin_password">Superuser password</span>
+            <input id="ns-admin-password" type="password" minlength="8" autocomplete="new-password">
+          </label>
+        </div>
+      </div>
+      <div id="ns-php-options" class="newsite-grid">
+        <label><span data-i18n="php_version">PHP version</span>
+          <select id="ns-php"></select>
+          <span id="ns-laravel-php" class="small" hidden data-i18n="requires_php">This starter kit requires PHP 8.3 or later.</span>
+        </label>
+        <label><span data-i18n="php_profile">PHP profile</span>
+          <select id="ns-profile"></select>
+        </label>
+      </div>
+      <details id="ns-vars-label">
+        <summary data-i18n="template_options">Advanced options</summary>
+        <label><span data-i18n="variables">Optional template variables (key=value, one per line)</span>
+          <textarea id="ns-vars" rows="3"></textarea>
+        </label>
+      </details>
+      <label class="check-row"><input type="checkbox" id="ns-keep"> <span data-i18n="keep_failed">Keep site on error (for debugging)</span></label>
+      <div class="muted small" id="ns-path"></div>
+      <div class="row end ns-footer">
+        <p id="ns-error" role="alert" hidden></p>
+        <button type="button" data-act="ns-cancel"><span data-i18n="cancel">Cancel</span></button>
+        <button type="submit" class="primary"><span data-i18n="create">Create</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dbremote" aria-labelledby="dbr-title">
+    <form method="dialog" id="dbremote-form">
+      <h3 id="dbr-title" data-i18n="remote_sql">Remote SQL server</h3>
+      <input type="hidden" id="dbr-id">
+      <label><span data-i18n="name">Name</span> <input id="dbr-name" required placeholder="Work server" data-i18n-placeholder="work_server" autocomplete="off"></label>
+      <label><span data-i18n="type">Type</span>
+        <select id="dbr-kind"><option value="mysql">MySQL</option><option value="mariadb">MariaDB</option><option value="postgres">PostgreSQL</option></select>
+      </label>
+      <div class="row2">
+        <label><span data-i18n="address">Address</span> <input id="dbr-host" required placeholder="db.example.com" autocomplete="off"></label>
+        <label><span data-i18n="port">Port</span> <input id="dbr-port" type="number" min="1" max="65535" required value="3306"></label>
+      </div>
+      <label><span data-i18n="login">Username</span> <input id="dbr-user" required autocomplete="off"></label>
+      <label><span data-i18n="password">Password</span>
+        <span class="pwrow"><input id="dbr-pass" type="password" autocomplete="new-password"><button type="button" class="sm ghost" data-act="dbr-eye" title="Show or hide password" data-i18n-title="toggle_password" aria-label="Show password" data-i18n-aria-label="show_password" aria-pressed="false"><span class="ui-icon" aria-hidden="true">&#xE890;</span></button></span>
+      </label>
+      <div class="muted small" id="dbr-test" style="min-height:1.4em"></div>
+      <label class="check-row"><input id="dbr-tls" type="checkbox" checked><span data-i18n="remote_tls">Require verified TLS</span></label>
+      <label id="dbr-ca-option"><span data-i18n="remote_ca">Additional CA certificate (PEM path)</span><input id="dbr-ca" autocomplete="off"></label>
+      <div class="muted small" data-i18n="remote_warning">Passwords are protected by Windows.</div>
+      <div class="row end">
+        <button type="button" data-act="dbr-test"><span data-i18n="test_connection">Test connection</span></button>
+        <button type="button" data-act="dbr-cancel"><span data-i18n="cancel">Cancel</span></button>
+        <button type="submit" class="primary"><span data-i18n="save">Save</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dbpass" aria-labelledby="dbp-title">
+    <form method="dialog" id="dbpass-form">
+      <h3 id="dbp-title" data-i18n="new_password">New password</h3>
+      <input type="hidden" id="dbp-id">
+      <label><span data-i18n="admin_password">Superuser password</span>
+        <span class="pwrow"><input id="dbp-pass" required autocomplete="off"><button type="button" class="with-icon sm ghost" data-act="dbp-gen"><span class="ui-icon" aria-hidden="true">&#xE8D7;</span><span data-i18n="generate">Generate</span></button></span>
+      </label>
+      <div class="muted small" id="dbp-note"></div>
+      <div class="row end">
+        <button type="button" data-act="dbp-cancel"><span data-i18n="cancel">Cancel</span></button>
+        <button type="submit" class="primary"><span data-i18n="change_password">Change password</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="phpprofile" aria-labelledby="pp-title">
+    <form method="dialog" id="phpprofile-form">
+      <h3 id="pp-title" data-i18n="php_profile">PHP profile</h3>
+      <input type="hidden" id="pp-existing" value="">
+      <div class="row2" style="grid-template-columns:1fr 1fr">
+        <label><span data-i18n="latin_name">Name (Latin characters)</span> <input id="pp-name" required pattern="[a-z0-9\-]+" autocomplete="off" placeholder="prestashop-dev"></label>
+        <label><span data-i18n="label">Label</span> <input id="pp-label" autocomplete="off" placeholder="PrestaShop (development)" data-i18n-placeholder="dev_label"></label>
+      </div>
+      <label><span data-i18n="extra_extensions">Additional extensions</span></label>
+      <div id="pp-exts" class="chips"></div>
+      <label style="margin-top:10px"><span data-i18n="ini_settings">php.ini settings (key=value, one per line)</span>
+        <textarea id="pp-ini" rows="8" class="mono" placeholder="memory_limit = 512M&#10;max_input_vars = 10000"></textarea>
+      </label>
+      <div class="muted small" id="pp-note"></div>
+      <div class="row end">
+        <button type="button" data-act="pp-cancel"><span data-i18n="cancel">Cancel</span></button>
+        <button type="submit" class="primary"><span data-i18n="save">Save</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="phpext" aria-labelledby="pe-title">
+    <h3 id="pe-title" data-i18n="php_extensions">PHP extensions</h3>
+    <div class="muted small" data-i18n="installed_extensions_help">Enable installed extensions (php_*.dll) in the PHP profile.</div>
+    <label class="extension-profile"><span data-i18n="php_profile">PHP profile</span><select id="pe-profile"></select></label>
+    <div id="pe-list" class="chips" style="margin:10px 0"></div>
+    <div class="extension-install">
+      <p class="muted small" data-i18n="popular_extensions">Popular extensions</p>
+      <div id="pe-popular" class="row"></div>
+    </div>
+    <label><span data-i18n="other_pecl_extension">Other PECL extension</span>
+      <span class="pwrow"><input id="pe-name" autocomplete="off" placeholder="imagick"><button class="with-icon sm primary" data-act="pecl-install" data-task><span class="ui-icon" aria-hidden="true">&#xE896;</span><span data-i18n="install">Install</span></button></span>
+    </label>
+    <div id="pe-status" class="small" role="status"></div>
+    <div id="pe-alternatives" class="row"></div>
+    <div class="row end"><button data-act="pe-close"><span data-i18n="close">Close</span></button>
+      <button id="pe-save" class="primary" data-act="pe-save"><span data-i18n="save">Save</span></button></div>
+  </dialog>
+
+  <dialog id="result" aria-labelledby="result-title">
+    <h3 id="result-title"></h3>
+    <pre id="result-text" class="console" style="height:auto;max-height:60vh"></pre>
+    <div class="row end"><button data-act="result-copy"><span data-i18n="copy">Copy</span></button><button data-act="result-close" class="primary"><span data-i18n="close">Close</span></button></div>
+  </dialog>
+
+  <div id="context-menu" popover="auto" role="group" aria-label="Actions" data-i18n-aria-label="actions"></div>
+  <div id="toast" role="status" popover="manual"></div>
+  <script src="translations.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

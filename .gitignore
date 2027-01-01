@@ -1,0 +1,4 @@
+target/
+crates/app/gen/
+.idea/
+crates/app/bundle/

@@ -1,0 +1,49 @@
+name = "nextjs"
+label = "Next.js"
+description = "Next.js on Node.js with a local .test domain."
+proxy = "{port}"
+dev = "npm run dev -- --hostname 127.0.0.1 --port {port}"
+
+[vars]
+port = "auto"
+language = "ts"
+tailwind = "tailwind"
+router = "app"
+
+[[steps]]
+do = "run"
+cmd = "npx --yes create-next-app@latest . --use-npm --yes --disable-git --eslint --no-src-dir --no-react-compiler --import-alias @/* --{language} --{tailwind} --{router}"
+
+
+[[steps]]
+do = "require_file"
+file = "package.json"
+
+[[steps]]
+do = "require_file"
+file = "node_modules/next/package.json"
+
+[[steps]]
+do = "write"
+file = ".devstack-next-origin.cjs"
+content = '''
+const fs = require('node:fs');
+const hostname = process.argv[2].toLowerCase();
+const file = ['next.config.ts', 'next.config.mjs', 'next.config.js']
+    .find(candidate => fs.existsSync(candidate));
+if (!file) throw new Error('Next.js did not generate a config file');
+const config = fs.readFileSync(file, 'utf8');
+const opening = /\bconst\s+nextConfig(?:\s*:\s*NextConfig)?\s*=\s*\{/;
+if (!opening.test(config)) throw new Error('Could not configure the Next.js development origin');
+fs.writeFileSync(file, config.replace(opening, match =>
+    match + '\n  allowedDevOrigins: [' + JSON.stringify(hostname) + '],'));
+'''
+
+[[steps]]
+do = "run"
+cmd = "node .devstack-next-origin.cjs {domain}"
+
+[[steps]]
+do = "remove"
+path = ".devstack-next-origin.cjs"
+

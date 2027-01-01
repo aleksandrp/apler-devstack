@@ -1,0 +1,36 @@
+name = "wordpress"
+label = "WordPress"
+description = "Install WordPress with a local database."
+database = true
+
+[vars]
+admin_user = "admin"
+admin_pass = "admin"
+admin_email = "admin@{domain}"
+
+# Download and extract the archive directly. On Windows, `wp core download` fails on long file names
+# with PharData and requires tar on PATH.
+[[steps]]
+do = "fetch_url"
+url = "https://wordpress.org/latest.zip"
+sha1_url = "https://wordpress.org/latest.zip.sha1"
+
+[[steps]]
+do = "unzip"
+strip = "wordpress"
+
+[[steps]]
+do = "run"
+cmd = "wp config create --dbname={db} --dbuser={db_user} --dbpass={db_pass} --dbhost={db_host}:{db_port} --dbcharset=utf8mb4"
+
+[[steps]]
+do = "run"
+cmd = "wp config set WP_DEBUG true --raw"
+
+[[steps]]
+do = "run"
+cmd = "wp core install --url={url} --title={title} --admin_user={admin_user} --admin_password={admin_pass} --admin_email={admin_email} --skip-email"
+
+[[steps]]
+do = "note"
+text = "WordPress is ready: {url}/wp-admin · Database: {db}"

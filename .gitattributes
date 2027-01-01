@@ -1,0 +1,2 @@
+# Keep file bytes unchanged: the project mixes LF and CRLF.
+* -text

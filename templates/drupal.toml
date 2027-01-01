@@ -1,0 +1,25 @@
+name = "drupal"
+label = "Drupal"
+description = "Install Drupal with a local database."
+docroot = "web"
+database = true
+
+[vars]
+admin_user = "admin"
+admin_pass = "admin"
+
+[[steps]]
+do = "run"
+cmd = "composer create-project drupal/recommended-project . --no-interaction"
+
+[[steps]]
+do = "run"
+cmd = "composer require drush/drush --no-interaction"
+
+[[steps]]
+do = "run"
+cmd = "php vendor/bin/drush site:install standard --db-url=mysql://{db_user}:{db_pass_url}@{db_host}:{db_port}/{db} --account-name={admin_user} --account-pass={admin_pass} --site-name={title} --yes"
+
+[[steps]]
+do = "note"
+text = "Drupal is ready: {url} · Database: {db}"

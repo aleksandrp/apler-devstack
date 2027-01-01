@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apler Devstack</title>
+  <link rel="stylesheet" href="tray.css">
+  <script src="preferences.js" defer></script>
+  <script src="translations.js" defer></script>
+  <script src="tray.js" defer></script>
+</head>
+<body>
+  <main class="tray" aria-label="Apler Devstack">
+    <header class="brand"><img src="app-icon.svg" alt=""><span>Apler DevStack</span></header>
+
+    <div class="actions" role="group" data-i18n-aria-label="actions" aria-label="Actions">
+      <button type="button" data-action="update" class="primary" hidden><span class="glyph" aria-hidden="true">&#xE896;</span><span id="tray-update-name"></span></button>
+      <button type="button" data-action="open" class="primary" autofocus><span class="glyph" aria-hidden="true">&#xE8A7;</span><span data-i18n="tray_open">Open Devstack</span></button>
+      <button type="button" data-action="sites"><span class="glyph" aria-hidden="true">&#xE774;</span><span data-i18n="sites">Sites</span></button>
+      <button type="button" data-action="recent" hidden><span class="glyph" aria-hidden="true">&#xE81C;</span><span id="tray-recent-name"></span></button>
+      <button type="button" data-action="new-site"><span class="glyph" aria-hidden="true">&#xE710;</span><span data-i18n="new_site">New site</span></button>
+      <button type="button" data-action="mailpit"><span class="glyph" aria-hidden="true">&#xE715;</span><span data-i18n="open_mailpit">Open Mailpit</span></button>
+      <button type="button" data-action="php"><span class="glyph" aria-hidden="true">&#xE943;</span><span>PHP</span></button>
+      <button type="button" data-action="log"><span class="glyph" aria-hidden="true">&#xE8A5;</span><span data-i18n="journal">Activity log</span></button>
+      <button type="button" data-action="projects"><span class="glyph" aria-hidden="true">&#xE8B7;</span><span data-i18n="tray_projects">Projects folder</span></button>
+    </div>
+
+    <div class="actions" role="group" data-i18n-aria-label="services" aria-label="Services">
+      <button type="button" data-action="start"><span class="glyph" aria-hidden="true">&#xE768;</span><span data-i18n="start_all">Start all</span></button>
+      <button type="button" data-action="restart"><span class="glyph" aria-hidden="true">&#xE72C;</span><span data-i18n="restart_all">Restart all</span></button>
+      <button type="button" data-action="stop"><span class="glyph" aria-hidden="true">&#xE71A;</span><span data-i18n="stop_all">Stop all</span></button>
+    </div>
+
+    <div class="actions" role="group" data-i18n-aria-label="tray_exit_group" aria-label="Exit">
+      <button type="button" data-action="quit"><span class="glyph" aria-hidden="true">&#xE8BB;</span><span data-i18n="tray_quit">Quit and keep services running</span></button>
+      <button type="button" data-action="stop_exit" class="danger"><span class="glyph" aria-hidden="true">&#xE7E8;</span><span data-i18n="tray_stop_exit">Stop services and quit</span></button>
+    </div>
+
+    <p id="tray-status" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

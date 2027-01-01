@@ -1,0 +1,82 @@
+name = "prestashop"
+label = "PrestaShop"
+description = "Install PrestaShop with a local database."
+database = true
+profile = "prestashop"
+
+[vars]
+version = "8.2"
+language = "en"
+country = "gb"
+admin_email = "admin@{domain}"
+admin_pass = "Admin12345!"
+
+[[steps]]
+do = "presta_shop_archive"
+
+[[steps]]
+do = "unzip"
+inner = "prestashop.zip"
+
+[[steps]]
+do = "write"
+file = ".apler-prestashop-install.php"
+content = '''<?php
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+require_once __DIR__ . '/install/install_version.php';
+if (version_compare(_PS_INSTALL_VERSION_, '9.0.0', '>=')) {
+    foreach (glob(__DIR__ . '/admin*/index.php') as $entry) {
+        if (basename(dirname($entry)) === 'admin-api') {
+            continue;
+        }
+        if (str_contains((string) file_get_contents($entry), '_PS_ADMIN_DIR_')) {
+            define('_PS_ADMIN_DIR_', dirname($entry));
+            break;
+        }
+    }
+    // Install storefront modules that work without a remote PrestaShop account.
+    $localModules = [
+        'ps_mainmenu', 'ps_searchbar', 'ps_shoppingcart', 'ps_customersignin',
+        'ps_contactinfo', 'ps_currencyselector', 'ps_languageselector',
+        'ps_wirepayment', 'ps_checkpayment', 'ps_categorytree', 'ps_featuredproducts',
+        'ps_banner', 'ps_imageslider', 'ps_customtext', 'ps_linklist',
+    ];
+    $available = array_values(array_filter($localModules, static function (string $module): bool {
+        return is_file(__DIR__ . "/modules/$module/$module.php");
+    }));
+    if ($available) {
+        $argv[] = '--modules=' . implode(',', $available);
+        $argc = count($argv);
+    }
+}
+foreach ($argv as $index => $argument) {
+    if (str_starts_with($argument, '--db_password=')) {
+        $argv[$index] = '--db_password=' . rawurldecode(substr($argument, strlen('--db_password=')));
+    }
+}
+require __DIR__ . '/install/index_cli.php';
+'''
+
+[[steps]]
+do = "run_checked"
+success_marker = "Installation successful"
+cmd = "php .apler-prestashop-install.php --domain={host} --db_server={db_host}:{db_port} --db_name={db} --db_user={db_user} --db_password={db_pass_url} --db_clear=0 --prefix=ps_ --email={admin_email} --password={admin_pass} --language={language} --country={country} --ssl={ssl} --newsletter=0 --send_email=0"
+
+[[steps]]
+do = "require_file"
+file = "app/config/parameters.php"
+
+[[steps]]
+do = "remove"
+path = ".apler-prestashop-install.php"
+
+[[steps]]
+do = "remove"
+path = "install"
+
+[[steps]]
+do = "note"
+text = "PrestaShop is ready: {url}. Find the admin panel in the admin* folder in the project directory. Database: {db}."

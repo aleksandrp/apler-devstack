@@ -1,0 +1,59 @@
+name = "symfony-web"
+label = "Symfony 7.4 · Web App"
+description = "Symfony 7.4 LTS. Requires PHP 8.2 or later and Composer."
+docroot = "public"
+
+[[steps]]
+do = "run"
+cmd = "composer create-project symfony/skeleton:7.4.* . --no-interaction --no-scripts"
+
+[[steps]]
+do = "run"
+cmd = "composer require symfony/webapp-pack --no-interaction --no-scripts"
+
+[[steps]]
+do = "write"
+file = "public/.htaccess"
+content = "FallbackResource /index.php"
+
+[[steps]]
+do = "write"
+file = "config/packages/zz_devstack.yaml"
+content = """
+framework:
+  session:
+    handler_id: session.handler.native_file
+    save_path: '%kernel.project_dir%/var/sessions/%kernel.environment%'
+  cache:
+    system: cache.adapter.filesystem
+"""
+
+[[steps]]
+do = "write"
+file = "config/routes/devstack.yaml"
+content = """
+app_home:
+  path: /
+  controller: App\\Controller\\HomeController
+"""
+
+[[steps]]
+do = "write"
+file = "src/Controller/HomeController.php"
+content = """
+<?php
+namespace App\\Controller;
+use Symfony\\Component\\HttpFoundation\\Response;
+
+final class HomeController
+{
+    public function __invoke(): Response
+    {
+        return new Response('<h1>Symfony 7.4 LTS</h1><p>Symfony 7.4 · Web App</p>');
+    }
+}
+"""
+
+[[steps]]
+do = "require_file"
+file = "public/index.php"

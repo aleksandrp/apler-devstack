@@ -1,0 +1,86 @@
+name = "mockoon"
+label = "Mockoon"
+description = "Mock API from OpenAPI with sample 200 and 503 responses."
+language = "javascript"
+proxy = "{port}"
+dev = "\"{project_node}\" mockoon.cjs start --data openapi.json --hostname 127.0.0.1 --port {port} --disable-admin-api"
+
+[vars]
+port = "auto"
+
+[[steps]]
+do = "write"
+file = "openapi.json"
+content = '''
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Devstack mock API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Available",
+            "content": {
+              "application/json": {
+                "schema": {
+                "type": "object",
+                "example": { "status": "ok" }
+              }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unavailable": {
+      "get": {
+        "responses": {
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                "type": "object",
+                "example": { "error": "service unavailable" }
+              }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+'''
+
+[[steps]]
+do = "write"
+file = "package.json"
+content = '''
+{
+  "name": "mockoon",
+  "private": true,
+  "dependencies": {
+    "@mockoon/cli": "9.10.0"
+  }
+}
+'''
+
+[[steps]]
+do = "run"
+cmd = "npm install --no-fund"
+
+[[steps]]
+do = "write"
+file = "mockoon.cjs"
+content = '''
+const path = require('node:path');
+// Mockoon 9.10 uses a shared user-level log directory by default.
+const { Config } = require('./node_modules/@mockoon/cli/dist/config.js');
+Config.logsPath = path.join(__dirname, '.mockoon-logs');
+require('./node_modules/@mockoon/cli/bin/run.js');
+'''

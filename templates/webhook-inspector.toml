@@ -1,0 +1,120 @@
+name = "webhook-inspector"
+label = "Webhook Inspector"
+description = "Inspect local webhook headers, bodies and recent requests."
+language = "javascript"
+proxy = "{port}"
+dev = "\"{project_node}\" server.cjs {port}"
+
+[vars]
+port = "auto"
+
+[[steps]]
+do = "write"
+file = "server.cjs"
+content = '''
+const http = require('node:http');
+const fs = require('node:fs');
+const history = [];
+const maxBytes = 64 * 1024;
+
+http.createServer(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; frame-ancestors 'none'");
+  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(req.headers.host || '')) {
+    res.writeHead(403).end('Local access only');
+    return;
+  }
+  const path = req.url.split('?')[0];
+  if (req.method === 'GET' && ['/', '/ui.js', '/ui.css'].includes(path)) {
+    const [file, type] = {
+      '/': ['index.html', 'text/html'],
+      '/ui.js': ['ui.js', 'text/javascript'],
+      '/ui.css': ['ui.css', 'text/css'],
+    }[path];
+    res.setHeader('Content-Type', type + '; charset=utf-8');
+    res.end(fs.readFileSync(require('node:path').join(__dirname, file)));
+  } else if (req.method === 'GET' && path === '/history') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify(history));
+  } else if (path === '/hooks' || path.startsWith('/hooks/')) {
+    const chunks = [];
+    let size = 0;
+    try {
+      for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+        size += chunk.length;
+        if (size > maxBytes) {
+          res.writeHead(413, { Connection: 'close' }).end('Payload too large');
+          return;
+        }
+        chunks.push(chunk);
+      }
+    } catch { return; }
+    const headers = { ...req.headers };
+    for (const name of Object.keys(headers)) {
+      if (/authorization|cookie|token|api-key|signature/i.test(name)) headers[name] = '[redacted]';
+    }
+    history.unshift({ date: new Date().toISOString(), method: req.method, url: req.url, headers, body: Buffer.concat(chunks).toString('utf8') });
+    if (history.length > 100) history.pop();
+    res.writeHead(204).end();
+  } else {
+    res.writeHead(404).end('Not found');
+  }
+}).listen(Number(process.argv[2]), '127.0.0.1');
+'''
+
+[[steps]]
+do = "write"
+file = "index.html"
+content = '''
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Webhook Inspector</title><link rel="stylesheet" href="/ui.css"><script defer src="/ui.js"></script></head>
+<body><main><h1>Webhook Inspector</h1><p>Send a request to <code id="endpoint">/hooks</code>.</p><p id="status" role="status"></p><section id="history" aria-label="Requests"></section></main></body></html>
+'''
+
+[[steps]]
+do = "write"
+file = "ui.js"
+content = '''
+const history = document.querySelector('#history');
+const status = document.querySelector('#status');
+document.querySelector('#endpoint').textContent = location.origin + '/hooks';
+let previous;
+async function refresh() {
+  try {
+    const response = await fetch('/history');
+    if (!response.ok) throw new Error();
+    const source = await response.text();
+    if (source === previous) return;
+    const entries = JSON.parse(source);
+    history.replaceChildren(...entries.map(entry => {
+      const card = document.createElement('details');
+      const title = document.createElement('summary');
+      const payload = document.createElement('pre');
+      title.textContent = entry.method + ' ' + entry.url + ' · ' + new Date(entry.date).toLocaleTimeString();
+      payload.textContent = JSON.stringify(entry.headers, null, 2) + '\n\n' + entry.body;
+      card.append(title, payload);
+      return card;
+    }));
+    status.textContent = entries.length ? entries.length + ' captured' : 'Waiting for requests…';
+    previous = source;
+  } catch {
+    status.textContent = 'Unable to refresh requests';
+    previous = undefined;
+  } finally { setTimeout(refresh, 1800); }
+}
+refresh();
+'''
+
+[[steps]]
+do = "write"
+file = "ui.css"
+content = '''
+html { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 840px; margin: 3rem auto; padding-inline: 1rem; }
+h1 { font-weight: 600; font-size: 1.8rem; }
+details { border: 1px solid GrayText; border-radius: 8px; padding: .6rem .8rem; margin-block: .6rem; }
+summary { cursor: pointer; overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+'''

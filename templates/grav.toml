@@ -1,0 +1,20 @@
+name = "grav"
+label = "Grav + Admin"
+description = "Grav with the Admin Next interface. Requires PHP 8.3.11 or later."
+
+[[steps]]
+do = "fetch_url"
+url = "https://github.com/getgrav/grav/releases/download/2.2.33/grav-admin-v2.2.33.zip"
+sha256 = "59e6aa6e6099ca3d019c277f46a946a6e1ea879989089dfe44fe111763508f13"
+
+[[steps]]
+do = "unzip"
+strip = "grav-admin"
+
+[[steps]]
+do = "require_file"
+file = "index.php"
+
+[[steps]]
+do = "note"
+text = "Grav: {url}/admin. Create an administrator on your first visit."

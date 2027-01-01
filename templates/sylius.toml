@@ -1,0 +1,108 @@
+name = "sylius"
+label = "Sylius"
+description = "Sylius Standard with local MariaDB or MySQL."
+docroot = "public"
+database = true
+
+[[steps]]
+do = "run"
+cmd = "composer create-project sylius/sylius-standard . ^2.3 --no-interaction --no-scripts --no-install"
+
+# Prepare the skeleton before Composer loads Symfony Flex.
+[[steps]]
+do = "write"
+file = ".devstack-sylius-setup.cjs"
+content = '''
+const fs = require('node:fs');
+
+// The public recipe index is also served directly by the repository, outside the GitHub API quota.
+const composerFile = 'composer.json';
+const composer = JSON.parse(fs.readFileSync(composerFile, 'utf8'));
+const symfony = composer.extra?.symfony;
+const api = 'https://api.github.com/repos/Sylius/SyliusRecipes/contents/index.json?ref=flex/main';
+const raw = 'https://raw.githubusercontent.com/Sylius/SyliusRecipes/flex/main/index.json';
+if (Array.isArray(symfony?.endpoint) && symfony.endpoint.includes(api)) {
+    symfony.endpoint = symfony.endpoint.map(endpoint => endpoint === api ? raw : endpoint);
+    fs.writeFileSync(composerFile, JSON.stringify(composer, null, 4) + '\n');
+}
+
+// Encore should only generate its temporary copy entry when there are images to copy.
+const filename = 'webpack.config.mjs';
+const source = fs.readFileSync(filename, 'utf8');
+const checkImages = [
+    "function hasProjectImages(area) {",
+    "  const directory = path.join(__dirname, 'assets', area, 'images');",
+    "  return fs.existsSync(directory) && fs.readdirSync(directory, { recursive: true, withFileTypes: true })",
+    "    .some(entry => entry.isFile() && /\.(png|jpe?g|gif|svg|webp)$/i.test(entry.name));",
+    "}",
+    "",
+].join('\n');
+
+let changes = 0;
+const config = source.replace(
+    /^    \.copyFiles\(\{\r?\n      from: '\.\/assets\/(shop|admin)\/images',[\s\S]*?^    \}\)/gm,
+    (block, area) => {
+        changes += 1;
+        return "  ;\n  if (hasProjectImages('" + area + "')) {\n    Encore" + block.trimStart() + ";\n  }\n  Encore";
+    },
+);
+if (changes > 0) {
+    fs.writeFileSync(filename, config.replace('export default async () => {', checkImages + '\nexport default async () => {'));
+}
+
+'''
+
+[[steps]]
+do = "run"
+cmd = "node .devstack-sylius-setup.cjs"
+
+[[steps]]
+do = "remove"
+path = ".devstack-sylius-setup.cjs"
+
+[[steps]]
+do = "run"
+cmd = "composer install --no-interaction --no-scripts --prefer-dist"
+
+[[steps]]
+do = "env_set"
+file = ".env.local"
+set = { DATABASE_URL = "mysql://{db_user_url}:{db_pass_url}@{db_host}:{db_port}/{db}?serverVersion={db_version_url}&charset=utf8mb4", MAILER_DSN = "{local_mailer_dsn}", DEFAULT_URI = "{url}" }
+
+[[steps]]
+do = "write"
+file = "config/packages/zz_devstack_session.yaml"
+content = '''
+framework:
+    session:
+        handler_id: session.handler.native_file
+        save_path: '%kernel.project_dir%/var/sessions/%kernel.environment%'
+    cache:
+        system: cache.adapter.filesystem
+'''
+
+[[steps]]
+do = "run"
+cmd = "php bin/console sylius:install --no-interaction"
+
+# stimulus-bridge 3 imports LoaderDependency from the pre-5.111 Webpack path.
+[[steps]]
+do = "run"
+cmd = "npm pkg set devDependencies.webpack=5.110.0"
+
+[[steps]]
+do = "run"
+cmd = "npm install --install-links --include=dev --no-audit --no-fund"
+
+[[steps]]
+do = "run"
+cmd = "npm run build"
+
+
+[[steps]]
+do = "require_file"
+file = "public/build/app/shop/entrypoints.json"
+
+[[steps]]
+do = "require_file"
+file = "public/build/app/admin/entrypoints.json"

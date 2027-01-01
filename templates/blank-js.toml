@@ -1,0 +1,27 @@
+name = "blank-js"
+label = "HTML + JavaScript"
+description = "Starter page and JavaScript module with no build step."
+static_site = true
+
+[[steps]]
+do = "write"
+file = "index.html"
+content = '''
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apler Devstack</title>
+</head>
+<body>
+  <main><h1>JavaScript site</h1></main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
+'''
+
+[[steps]]
+do = "write"
+file = "main.js"
+content = "console.log('JavaScript site ready');\n"
