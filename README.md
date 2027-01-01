@@ -73,6 +73,10 @@ The programs are `target\release\devstack.exe` (desktop app) and `target\release
 
 The [manual](docs/manual.md) covers every feature, the command line and troubleshooting.
 
+## Author
+
+Made by Aleksandr, [aleks-r.com](https://aleks-r.com).
+
 ## License
 
 [Apache License 2.0](LICENSE). Copies must keep the [NOTICE](NOTICE) file. Sites you build with Apler DevStack are yours, including for commercial use.
