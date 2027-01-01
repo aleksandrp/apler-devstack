@@ -15,6 +15,15 @@ On Windows, several popular tools of this kind keep everyday features behind a p
 
 Apler DevStack has one edition with everything in it. There is no site limit, and commercial use is free too. Help yourself.
 
+## Light by design
+
+- The installer is 4.3 MB, and the installed app takes about 15 MB on disk.
+- An idle app uses almost no processor time: 0.03 seconds over a 40-second check with the window open.
+- No bundled browser. The interface runs in WebView2, which is part of Windows 11, and the rest is native Rust code.
+- Close the window and the interface is unloaded from memory. The tray icon stays, and your sites keep running.
+
+The figures are for version 0.2.0 on Windows 11. PHP, Apache and databases are separate downloads, so you install only what you need.
+
 ## What it does
 
 - **Sites.** Create a site from a template or connect an existing folder. Each site gets a `.test` domain, and HTTPS through a local certificate authority is optional.
@@ -39,7 +48,7 @@ The sites and databases shown are demo data.
 
 ## Install
 
-Installers are published on the [Releases](https://github.com/aleksandrp/apler-devstack/releases) page. If the page is still empty, [build the app from source](#build-from-source).
+Installers are published on the [Releases](https://github.com/aleksandrp/apler-devstack/releases) page. You can also [build the app from source](#build-from-source).
 
 1. Download `apler-devstack-<version>-setup.exe` from the latest release.
 2. Run it. Administrator rights are not needed.
