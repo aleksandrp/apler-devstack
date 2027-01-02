@@ -2,6 +2,7 @@
 //! The GUI and CLI use this library.
 
 pub mod apache;
+pub mod browser_session;
 pub mod databases;
 pub mod debug;
 pub mod download;

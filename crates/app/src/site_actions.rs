@@ -1,9 +1,12 @@
-use std::{hash::{Hash, Hasher}, sync::Mutex};
+use std::{
+    sync::{atomic::{AtomicUsize, Ordering}, mpsc, Arc, Mutex},
+    time::{Duration, Instant},
+};
 
-use devstack_core::{php, project_info::{self, Login}, settings, site::Site, templates};
+use devstack_core::{browser_session, https, php, project_info::{self, Login}, settings, site::Site, templates};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use tauri::{webview::{NewWindowResponse, PageLoadEvent}, AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{webview::{cookie::SameSite, Cookie, NewWindowResponse, PageLoadEvent}, AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::{blocking, fmt_err, open_url, paths, CmdResult};
 
@@ -488,7 +491,7 @@ pub async fn site_open_admin(app: AppHandle, name: String, username: Option<Stri
         let site = Site::load(&p, &name).map_err(fmt_err)?;
         let recipe = project_info::recipe(&p, &site);
         let route = project_info::admin_route(&site, &recipe).ok_or("No admin URL is saved for this site")?;
-        let mut url = Url::parse(&format!("{}{route}", settings::site_url(&p, &site.domain))).map_err(fmt_err)?;
+        let url = Url::parse(&format!("{}{route}", settings::site_url(&p, &site.domain))).map_err(fmt_err)?;
         if url.host_str() != Some(site.domain.as_str()) || !matches!(url.scheme(), "http" | "https") {
             return Err("Invalid local admin URL".into());
         }
@@ -502,51 +505,136 @@ pub async fn site_open_admin(app: AppHandle, name: String, username: Option<Stri
             return open_url(url.to_string());
         };
 
-        if recipe == "payload" {
-            // The dashboard redirects to login through Next.js client-side routing.
-            url.set_path("/admin/login");
+        // Sign in out of sight, then open the browser with that session. If anything fails, the
+        // browser still opens and shows the site's own login page.
+        let address = sign_in(&app, &site, &recipe, &login, url.clone())
+            .and_then(|(page, cookies)| {
+                let tls = (page.scheme() == "https").then(|| https::site_cert_paths(&p, &site.name));
+                browser_session::offer(&site.domain, tls, page.as_str(), &cookies).ok()
+            })
+            .unwrap_or_else(|| url.to_string());
+        open_url(address)
+    }).await?
+}
+
+const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Reports the state of the page in the hidden sign-in window.
+const PAGE_STATE: &str = "({ href: location.href, ready: document.readyState !== 'loading', \
+    login: [...document.querySelectorAll('input[type=\"password\"]')].some((input) => input.getClientRects().length > 0) })";
+
+#[derive(Deserialize)]
+struct PageState {
+    href: String,
+    ready: bool,
+    login: bool,
+}
+
+struct HiddenWindow(WebviewWindow);
+
+impl Drop for HiddenWindow {
+    fn drop(&mut self) {
+        let _ = self.0.destroy();
+    }
+}
+
+/// Submit the site's login form in a hidden private window. Return the page that follows and its cookies.
+fn sign_in(app: &AppHandle, site: &Site, recipe: &str, login: &Login, mut url: Url) -> Option<(Url, Vec<String>)> {
+    match recipe {
+        // The dashboard redirects to login through Next.js client-side routing.
+        "payload" => url.set_path("/admin/login"),
+        // Drupal answers 403 at the admin address instead of redirecting to login.
+        "drupal" => {
+            let destination = url.path().to_owned();
+            url.set_path("/user/login");
+            url.query_pairs_mut().append_pair("destination", &destination);
         }
-        let mut identifier = std::collections::hash_map::DefaultHasher::new();
-        login.username.hash(&mut identifier);
-        let label = format!("site-admin-{name}-{}", identifier.finish());
-        if let Some(window) = app.get_webview_window(&label) {
-            window.show().map_err(fmt_err)?;
-            window.unminimize().map_err(fmt_err)?;
-            return window.set_focus().map_err(fmt_err);
-        }
-        let origin = url.origin();
-        let allowed_navigation = origin.clone();
-        let allowed_login = origin.clone();
-        let login_paths = login_paths(&recipe, url.path());
-        let data = serde_json::json!({
-            "origin": origin.ascii_serialization(),
-            "paths": login_paths,
-            "recipe": recipe,
-            "login": login,
-        });
-        let script = Mutex::new(Some(format!("({})({data});", include_str!("site_login.js"))));
-        WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url))
-            .title(format!("{} · Admin", site.name))
-            .inner_size(1100.0, 760.0)
-            .incognito(true)
-            .devtools(false)
-            .on_navigation(move |url| url.origin() == allowed_navigation)
-            .on_new_window(|_, _| NewWindowResponse::Deny)
-            .on_page_load(move |window, page| {
-                if page.event() == PageLoadEvent::Finished
-                    && page.url().origin() == allowed_login
-                    && login_paths.iter().any(|path| page.url().path().trim_end_matches('/') == path)
-                {
-                    if let Ok(mut pending) = script.lock() {
-                        if let Some(code) = pending.take() {
-                            // The script checks the same origin and path again in the live document.
-                            let _ = window.eval(code);
-                        }
+        _ => {}
+    }
+    let origin = url.origin();
+    let allowed_navigation = origin.clone();
+    let allowed_login = origin.clone();
+    let paths = login_paths(recipe, url.path());
+    let data = serde_json::json!({
+        "origin": origin.ascii_serialization(),
+        "paths": paths,
+        "recipe": recipe,
+        "login": login,
+    });
+    let script = Mutex::new(Some(format!("({})({data});", include_str!("site_login.js"))));
+    let login_pages = Arc::new(AtomicUsize::new(0));
+    let loaded = login_pages.clone();
+    let window = WebviewWindowBuilder::new(app, format!("site-admin-{}", site.name), WebviewUrl::External(url))
+        .inner_size(1100.0, 760.0)
+        .visible(false)
+        .focused(false)
+        .skip_taskbar(true)
+        .incognito(true)
+        .devtools(false)
+        .on_navigation(move |url| url.origin() == allowed_navigation)
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .on_page_load(move |window, page| {
+            if page.event() == PageLoadEvent::Finished
+                && page.url().origin() == allowed_login
+                && paths.iter().any(|path| page.url().path().trim_end_matches('/') == path)
+            {
+                loaded.fetch_add(1, Ordering::SeqCst);
+                if let Ok(mut pending) = script.lock() {
+                    if let Some(code) = pending.take() {
+                        // The script checks the same origin and path again in the live document.
+                        let _ = window.eval(code);
                     }
                 }
-            })
-            .build().map(|_| ()).map_err(fmt_err)
-    }).await?
+            }
+        })
+        .build().ok()?;
+    let window = HiddenWindow(window);
+
+    let deadline = Instant::now() + SIGN_IN_TIMEOUT;
+    let mut previous = None;
+    while Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+        let (sender, receiver) = mpsc::channel();
+        window.0.eval_with_callback(PAGE_STATE, move |state| { let _ = sender.send(state); }).ok()?;
+        let state = receiver.recv_timeout(Duration::from_secs(5)).ok()
+            .and_then(|state| serde_json::from_str::<PageState>(&state).ok());
+        let Some(page) = state.filter(|state| state.ready) else {
+            previous = None;
+            continue;
+        };
+        if page.href.starts_with("chrome-error:") {
+            return None;
+        }
+        if page.login && login_pages.load(Ordering::SeqCst) > 1 {
+            return None; // The site showed the form again, so it rejected the account.
+        }
+        let current = Url::parse(&page.href).ok().filter(|url| {
+            // Payload draws its form after the page has loaded.
+            !page.login && url.origin() == origin && !(recipe == "payload" && url.path().starts_with("/admin/login"))
+        });
+        // Two equal answers in a row exclude a page that is being replaced.
+        if current.is_some() && current == previous {
+            let cookies = window.0.cookies().ok()?.iter()
+                .filter_map(|cookie| set_cookie(cookie, &site.domain)).collect();
+            return Some((current?, cookies));
+        }
+        previous = current;
+    }
+    None
+}
+
+/// Set-Cookie value for the site. Skip cookies of other hosts, which the private profile may share.
+fn set_cookie(cookie: &Cookie, domain: &str) -> Option<String> {
+    if cookie.domain() != Some(domain) {
+        return None;
+    }
+    let mut cookie = cookie.clone();
+    // Without Domain the cookie replaces the one that the site itself sets.
+    cookie.unset_domain();
+    if cookie.same_site() == Some(SameSite::None) && cookie.secure() != Some(true) {
+        cookie.set_same_site(None); // Browsers reject SameSite=None without Secure.
+    }
+    Some(cookie.to_string())
 }
 
 #[tauri::command]
@@ -556,4 +644,20 @@ pub async fn site_open_terminal(name: String) -> CmdResult<()> {
         let site = Site::load(&paths, &name).map_err(fmt_err)?;
         crate::desktop_settings::open_terminal(&paths, &site)
     }).await?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_cookies_keep_their_attributes() {
+        let cookie = |text: &str| Cookie::parse(text.to_owned()).unwrap();
+        assert_eq!(
+            set_cookie(&cookie("wp=a%7Cb; Domain=shop.test; Path=/wp-admin; HttpOnly; Secure; SameSite=Lax"), "shop.test").unwrap(),
+            "wp=a%7Cb; HttpOnly; SameSite=Lax; Secure; Path=/wp-admin",
+        );
+        assert_eq!(set_cookie(&cookie("s=1; Domain=shop.test; Path=/; SameSite=None"), "shop.test").unwrap(), "s=1; Path=/");
+        assert!(set_cookie(&cookie("s=1; Domain=other.test; Path=/"), "shop.test").is_none());
+    }
 }

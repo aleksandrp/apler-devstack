@@ -2263,7 +2263,9 @@ document.addEventListener('click', async (e) => {
         break;
       case 'site-ide': await call('site_open_ide', { name: b.dataset.name }); break;
       case 'wordpress-login':
-        await call('site_open_admin', { name: b.dataset.name, username: $('#wordpress-account').value });
+        b.disabled = true;
+        try { await call('site_open_admin', { name: b.dataset.name, username: $('#wordpress-account').value }); }
+        finally { b.disabled = false; }
         break;
       case 'site-db-env': {
         const text = await call('site_database_env', { name: b.dataset.name, withPassword: b.hasAttribute('data-password') });
