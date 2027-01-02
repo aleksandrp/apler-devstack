@@ -96,7 +96,7 @@ function setBusyUi(on, title = '') {
 // Running or failed task, shown on every tab except the log and the site progress card.
 function renderTaskBar() {
   const failed = !state.busy && state.taskFailed;
-  const shown = state.tab !== 'log' && (failed || state.busy && !(state.siteProgress && state.tab === 'sites'));
+  const shown = state.tab !== 'log' && (failed || state.busy && !((state.siteProgress || state.quick?.running) && state.tab === 'sites'));
   const text = failed ? `${state.taskFailed}: ${t('task_failed')}` : `${t('in_progress')}: ${state.taskTitle}`;
   $('#task-bar').hidden = !shown;
   $('#task-bar').classList.toggle('failed', Boolean(failed));
@@ -307,9 +307,8 @@ function renderServices(live = false) {
 
   const missing = [];
   if (!ov.apache_installed) missing.push(`<div class="card"><h4>${tx('missing_named', { name: 'Apache' })}</h4>
-    <p class="muted">${tx('apache_help', { httpd: 'httpd-2.4.xx-win64-VS17.zip', fcgid: 'mod_fcgid-2.3.x-win64-VS17.zip' })}</p>
-    <div class="row"><button class="with-icon" data-act="open-url" data-url="https://www.apachelounge.com/download/">${actionIcon('open')}${tx('open_download_site')}</button>
-    <button class="with-icon primary" data-act="task" data-task data-title="${tx('install_named', { name: 'Apache' })}" data-args='["apache","install"]'>${actionIcon('download')}${tx('install_downloads')}</button></div></div>`);
+    <p class="muted">${tx('apache_help')}</p>
+    <button class="with-icon primary" data-act="task" data-task data-title="${tx('install_named', { name: 'Apache' })}" data-args='["apache","install"]'>${actionIcon('download')}${tx('install_named', { name: 'Apache' })}</button></div>`);
   if (!ov.mariadb_installed) missing.push(`<div class="card"><h4>${tx('missing_named', { name: 'MariaDB' })}</h4>
     <p class="muted">${tx('mariadb_help')}</p>
     <button class="with-icon primary" data-act="task" data-task data-title="${tx('install_named', { name: 'MariaDB' })}" data-args='["pkg","install","mariadb"]'>${actionIcon('download')}${tx('install_named', { name: 'MariaDB' })}</button></div>`);
@@ -335,6 +334,129 @@ function renderServices(live = false) {
     </table>` : `<p class="empty">${tx('no_services')}</p>`}
     ${missing.length ? `<div class="setup-cards">${missing.join('')}</div>` : ''}`;
   setBusyUi(state.busy, state.taskTitle);
+}
+
+// ---------- quick start ----------
+const quickStates = { waiting: 'quick_waiting', started: 'quick_installing', done: 'quick_ready', permission: 'quick_need_permission', failed: 'quick_failed' };
+const quickDatabases = ['mariadb', 'mysql', 'postgres', 'postgres18', 'postgres19'];
+// Optional parts that are not selected at first.
+const quickOptional = new Set(['node']);
+let quickMarkup = '';
+
+// Versions and databases to choose from. Until they load, or without internet, the defaults remain.
+async function loadQuickOptions() {
+  if (state.quickOptions) return;
+  state.quickOptions = { php: [], databases: [] };
+  const [php, db] = await Promise.allSettled([invoke('php_remote'), invoke('db_servers')]);
+  if (php.status === 'fulfilled') state.quickOptions.php = php.value.map(release => release.branch);
+  if (db.status === 'fulfilled') state.quickOptions.databases = db.value.installable;
+  renderQuickStart();
+}
+
+function quickComponents() {
+  const ov = state.ov;
+  const { php: branch = ov.php_quick_start, database = 'mariadb' } = state.quick?.choice ?? {};
+  const find = names => ov.services.find(service => names.includes(service.name) && service.exe_ok);
+  const installedDb = find(quickDatabases);
+  const branches = state.quickOptions?.php.length ? [...new Set([...state.quickOptions.php, ov.php_quick_start])] : [ov.php_quick_start];
+  const databases = state.quickOptions?.databases.length ? state.quickOptions.databases : [{ package: 'mariadb', label: 'MariaDB' }];
+  const none = ['', t('quick_none')];
+  const list = [
+    { id: 'apache', component: 'apache', label: 'Apache', required: true, installed: Boolean(find(['apache'])) },
+    { id: 'php', component: branch && 'php', argument: 'php@' + branch, label: 'PHP', value: branch, installed: ov.php_installed.length > 0,
+      current: ov.php_default, options: [...branches.map(value => [value, 'PHP ' + value, value === ov.php_quick_start]), none] },
+    { id: 'database', component: database, label: t('database'), value: database, installed: Boolean(installedDb),
+      current: installedDb && (installedDb.label || installedDb.name), options: [...databases.map(db => [db.package, db.label, db.package === 'mariadb']), none],
+      help: ['mariadb', 'mysql'].includes(database) ? 'quick_database' : 'mariadb_help' },
+    { id: 'node', component: 'node', label: 'Node.js', installed: ov.managed_node },
+    { id: 'mailpit', component: 'mailpit', label: 'Mailpit', installed: Boolean(find(['mailpit'])) },
+  ];
+  // Composer and WP-CLI run on PHP.
+  if (branch || ov.php_installed.length) list.push({ id: 'tools', component: 'tools', label: 'Composer, WP-CLI', installed: ov.composer && ov.wpcli });
+  return list;
+}
+
+// Sites need Apache. PHP is optional, so its absence matters only until the card is closed.
+function quickStartNeeded() {
+  const missing = new Set(quickComponents().filter(item => !item.installed).map(item => item.id));
+  return !state.ov.sites.length && (missing.has('apache') || missing.has('php') && readPreference('quick-start') !== 'off');
+}
+
+function quickStartVisible() {
+  return Boolean(state.quick?.steps) || quickStartNeeded() && (state.quick?.opened || readPreference('quick-start') !== 'off');
+}
+
+function renderQuickStart() {
+  const slot = $('#quick-start-slot');
+  const quick = state.quick ?? {};
+  const steps = quick.steps;
+  const finished = steps && !quick.running;
+  const failed = finished && Object.values(steps).some(step => step !== 'done');
+  let markup = '';
+  if (quickStartVisible()) {
+    if (!steps) loadQuickOptions();
+    const rows = quickComponents().map(item => {
+      const step = steps?.[item.component] ?? (item.installed ? 'done' : undefined);
+      const open = !quick.running && step !== 'done' && !(finished && !failed);
+      const checkbox = open && !item.options && !item.required;
+      const id = 'quick-' + item.id;
+      const mark = checkbox
+        ? `<input type="checkbox" id="${id}" data-quick="${item.id}" ${(quick.skip ?? quickOptional).has(item.id) ? '' : 'checked'}>`
+        : `<span class="quick-mark ${step ?? ''}" aria-hidden="true"></span>`;
+      const chosen = item.installed && item.current ? item.current : item.options?.find(([value]) => value === item.value)?.[1];
+      const name = item.options && !open && chosen ? (item.id === 'php' && item.installed ? 'PHP ' + chosen : chosen) : item.label;
+      const status = step && !(open && step === 'waiting') ? `<span class="quick-state ${step}">${tx(quickStates[step])}</span>`
+        : item.required || checkbox ? `<span class="quick-state">${tx(item.required ? 'quick_required' : quickOptional.has(item.id) ? 'quick_optional' : 'quick_recommended')}</span>` : '';
+      const select = open && item.options ? `<select id="${id}" class="inline" data-quick-choice="${item.id}">${item.options.map(([value, label, recommended]) =>
+        `<option value="${esc(value)}" ${value === item.value ? 'selected' : ''}>${esc(recommended ? `${label} (${t('quick_recommended').toLocaleLowerCase(preferences.language)})` : label)}</option>`).join('')}</select>` : '';
+      const tag = checkbox || select ? 'label' : 'div';
+      // Next to a dropdown there is no room for a status, so it takes the place of the description.
+      const help = select && status || `<small>${tx(item.help ?? 'quick_' + item.id)}</small>`;
+      return `<li class="quick-item ${select ? 'quick-choice' : ''}">${mark}<${tag} class="quick-text" ${tag === 'label' ? `for="${id}"` : ''}><strong>${esc(name)}</strong>${help}</${tag}>${select || status}</li>`;
+    }).join('');
+    const complete = finished && !failed;
+    const selected = quickSelection().length;
+    markup = `<section class="card quick-start" aria-labelledby="quick-start-title">
+      <h3 id="quick-start-title">${tx(complete ? 'quick_done_title' : 'quick_title')}</h3>
+      <p class="muted" role="status">${tx(complete ? 'quick_done_help' : failed ? 'quick_failed_help' : quick.running ? 'quick_running_help' : 'quick_intro')}</p>
+      <ul class="quick-list">${rows}</ul>
+      ${complete ? '' : `<p class="small muted">${tx('quick_permission_note')}</p>`}
+      ${quick.running ? '' : `<div class="row">${complete
+        ? `<button type="button" class="with-icon primary" data-act="ns-open" data-task>${actionIcon('add')}${tx('new_site')}</button>
+           <button type="button" class="ghost" data-act="quick-close">${tx('close')}</button>`
+        : `<button type="button" class="with-icon primary" data-act="quick-install" ${selected && !state.busy ? '' : 'disabled'}>${actionIcon(failed ? 'restart' : 'download')}${tx(failed ? 'quick_retry' : 'quick_install_selected')}</button>
+           <button type="button" class="ghost" data-act="quick-close">${tx('quick_later')}</button>`}</div>`}
+    </section>`;
+  }
+  if (markup === quickMarkup) return;
+  const focused = document.activeElement?.closest('#quick-start-slot :is(input, select)')?.id;
+  quickMarkup = markup;
+  slot.innerHTML = markup;
+  if (focused) $('#' + focused)?.focus({ preventScroll: true });
+}
+
+function quickSelection() {
+  const { steps, skip = quickOptional } = state.quick ?? {};
+  return quickComponents().filter(item => item.component && !skip.has(item.id)
+    && (steps?.[item.component] ? steps[item.component] !== 'done' : !item.installed));
+}
+
+async function installQuickStart() {
+  const items = quickSelection();
+  if (!items.length || state.busy) return;
+  const names = items.map(item => item.component);
+  const previous = state.quick;
+  const done = Object.entries(previous?.steps ?? {}).filter(([, step]) => step === 'done');
+  state.quick = { ...previous, running: true, steps: Object.fromEntries([...done, ...names.map(name => [name, 'waiting'])]) };
+  renderSites();
+  try { await call('run_task', { title: t('quick_title'), args: ['quick-start', ...items.map(item => item.argument ?? item.component)] }); }
+  catch { state.quick = previous; renderSites(); }
+}
+
+function closeQuickStart() {
+  try { localStorage.setItem('devstack.quick-start', 'off'); } catch {}
+  state.quick = null;
+  renderSites();
 }
 
 // ---------- sites ----------
@@ -384,7 +506,7 @@ function keepSiteFocus(render) {
 let sitesLayout;
 function renderSites(live = false) {
   const ov = state.ov;
-  const layout = JSON.stringify([ov.sites, ov.php_installed,
+  const layout = JSON.stringify([ov.sites, ov.php_installed, ov.composer, ov.wpcli,
     ov.services.map(({ name, label, running, exe_ok, port_open }) => [name, label, running, exe_ok, port_open])]);
   if (live && layout === sitesLayout) return;
   sitesLayout = layout;
@@ -419,6 +541,7 @@ function renderSites(live = false) {
   const siteCount = ov.sites.length - toolCount;
   $('#visible-sites').textContent = siteCount ? t('site_count', { shown: sites.length, total: siteCount }) : '';
   $('#visible-tools').textContent = toolCount ? t('site_count', { shown: tools.length, total: toolCount }) : '';
+  renderQuickStart();
   $('#site-progress-slot').innerHTML = state.siteProgress ? siteProgressCard(state.siteProgress) : '';
   const services = new Map(ov.services.map(service => [service.name, service]));
   const apacheStatus = serviceStateInfo(services.get('apache')).label;
@@ -501,8 +624,10 @@ function renderSites(live = false) {
       ${s.frontend_error && !pending ? `<details class="site-build-error"><summary>${tx('frontend_failed')}</summary><div>${esc(s.frontend_error)}</div></details>` : ''}
     </article>`;
   };
-  const empty = !visible.length && !state.siteProgress
-    ? `<p class="empty">${tx(ov.sites.length ? 'sites_no_results' : 'no_sites')}</p>` : '';
+  const empty = visible.length || state.siteProgress || quickStartVisible() ? ''
+    : quickStartNeeded() ? `<div class="empty"><p>${tx('quick_intro')}</p>
+      <button type="button" class="with-icon primary" data-act="quick-open">${actionIcon('download')}${tx('quick_title')}</button></div>`
+    : `<p class="empty">${tx(ov.sites.length ? 'sites_no_results' : 'no_sites')}</p>`;
   keepSiteFocus(() => {
     $('#site-list').innerHTML = sites.map(renderRow).join('') || empty;
     $('#local-tool-list').innerHTML = tools.map(renderRow).join('');
@@ -1791,7 +1916,12 @@ function environmentUpdates() {
     <button class="with-icon ghost" data-act="updates-check" ${snapshot?.packages && snapshot?.php && adminer ? '' : 'disabled'}>${actionIcon('restart')}${tx('check_updates')}</button></div>
     <p class="muted small">${tx('adminer_auto')}</p>
     ${result(snapshot?.packages, packages => table(packages.map(pkg => {
-      const detail = !pkg.installed ? 'not_installed' : pkg.name === 'apache' ? 'update_apache_manual'
+      // The installed Apache build is not recorded, so offer the current one without comparing versions.
+      if (pkg.installed && pkg.name === 'apache') {
+        const running = state.ov.services.some(service => service.name === 'apache' && service.running);
+        return row(pkg.label, pkg.installed, pkg.catalog, running ? tx('update_stop_apache') : task('Apache', ['apache', 'install']));
+      }
+      const detail = !pkg.installed ? 'not_installed'
         : !pkg.catalog ? 'update_external_package'
         : newerVersion(pkg.catalog, pkg.installed) ? 'update_manual_package' : 'update_no_newer_package';
       return row(pkg.label, pkg.installed, pkg.catalog, tx(detail));
@@ -2124,6 +2254,9 @@ document.addEventListener('click', async (e) => {
         }
         break;
       }
+      case 'quick-install': await installQuickStart(); break;
+      case 'quick-close': closeQuickStart(); break;
+      case 'quick-open': state.quick = { opened: true }; renderSites(); break;
       case 'task': {
         const args = JSON.parse(b.dataset.args);
         const [component, action, version] = args;
@@ -2164,7 +2297,9 @@ document.addEventListener('click', async (e) => {
         break;
       case 'site-ide': await call('site_open_ide', { name: b.dataset.name }); break;
       case 'wordpress-login':
-        await call('site_open_admin', { name: b.dataset.name, username: $('#wordpress-account').value });
+        b.disabled = true;
+        try { await call('site_open_admin', { name: b.dataset.name, username: $('#wordpress-account').value }); }
+        finally { b.disabled = false; }
         break;
       case 'site-db-env': {
         const text = await call('site_database_env', { name: b.dataset.name, withPassword: b.hasAttribute('data-password') });
@@ -2458,6 +2593,19 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.matches('[data-quick-choice]')) {
+    state.quick = { ...state.quick, choice: { ...state.quick?.choice, [e.target.dataset.quickChoice]: e.target.value } };
+    renderQuickStart();
+    return;
+  }
+  if (e.target.matches('[data-quick]')) {
+    const skip = new Set(state.quick?.skip ?? quickOptional);
+    if (e.target.checked) skip.delete(e.target.dataset.quick);
+    else skip.add(e.target.dataset.quick);
+    state.quick = { ...state.quick, skip };
+    renderQuickStart();
+    return;
+  }
   if (e.target.id === 'diagnostics-enabled') {
     try { localStorage.setItem('devstack.diagnostics', e.target.checked ? 'on' : 'off'); } catch {}
     $('#diagnostics-open').hidden = !e.target.checked;
@@ -2618,16 +2766,30 @@ listen('site-phase', ({ payload }) => {
   state.siteProgress = payload;
   if (state.tab === 'sites') renderSites();
 });
+listen('setup-step', ({ payload }) => {
+  if (!state.quick?.running) return;
+  state.quick.steps[payload.name] = payload.step;
+  renderQuickStart();
+});
 listen('task-log', (ev) => appendLog(ev.payload));
 listen('task-done', async (ev) => {
   const { ok, title, site } = ev.payload;
   state.siteProgress = null;
-  state.taskFailed = ok ? '' : title;
+  const quick = state.quick?.running;
+  if (quick) {
+    state.quick.running = false;
+    // The task can end before it reaches every component.
+    if (ok) try { localStorage.setItem('devstack.quick-start', 'off'); } catch {}
+    for (const [name, step] of Object.entries(state.quick.steps)) if (step !== 'done' && step !== 'permission') state.quick.steps[name] = 'failed';
+  }
+  // The quick start card already shows the result.
+  const silent = quick && state.tab === 'sites';
+  state.taskFailed = ok || silent ? '' : title;
   newSiteDraft = newSiteRunning && !ok;
   newSiteRunning = false;
   setBusyUi(false);
   if (ok && site) state.lastReadySite = site.name;
-  toast(`${title}: ${ok ? t('done') : t('task_failed')}`, !ok);
+  if (!silent) toast(`${title}: ${ok ? t('done') : t('task_failed')}`, !ok);
   state.phpRemote = null;
   state.dbLists = {};
   await refresh();

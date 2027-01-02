@@ -1,13 +1,14 @@
-# Apache httpd (Apache Lounge win64 VS17 build) with mod_fcgid.
-# Use a browser to download both ZIP files from Apache Lounge to Downloads:
-#   httpd-2.4.xx-win64-VS17.zip  and  mod_fcgid-2.3.x-win64-VS17.zip
-# Then run apler-ds apache install to find the archives in Downloads.
-# Apache Lounge VS17 and VS18 builds require the current Microsoft Visual C++ Redistributable x64.
+# Apache httpd (Apache Lounge win64 VS18 build) with mod_fcgid. Devstack downloads both archives.
+# When Apache Lounge replaces this version, Devstack takes the current one from the download page
+# and checks it against the published SHA-256. The mod_fcgid addresses are in crates/core/src/apache.rs.
+# The build needs Microsoft Visual C++ Redistributable x64. Devstack installs it from Microsoft if necessary.
 name = "apache"
 version = "2.4"
 notes = "Apache is installed. Run apler-ds start apache."
 
 [source]
+url = "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.72-261209-Win64-VS18.zip"
+sha256 = "12940ba85884332b3cbf6c0e3b03dd74819087df6bc42032b4105b7d847c61a2"
 strip_prefix = "Apache24"
 
 [run]

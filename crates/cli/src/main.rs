@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use devstack_core::{databases, debug, pecl, phpprofiles, download, hosts, https, manifest, paths::Paths, php, ports, render, services, settings, setup, shim, site::Site, templates, tools};
+use devstack_core::{apache, databases, debug, pecl, phpprofiles, download, quickstart, hosts, https, manifest, paths::Paths, php, ports, render, services, settings, setup, shim, site::Site, templates, tools, vcredist};
 
 #[derive(Parser)]
 #[command(name = "apler-ds", version, about = "Apler Devstack - a local development environment for Windows")]
@@ -14,6 +14,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// Install the components of a local server, for example `apler-ds quick-start apache php@8.3 mysql node mailpit tools`.
+    /// Without names, the recommended set: Apache, PHP, MariaDB, Mailpit, Composer and WP-CLI
+    QuickStart { components: Vec<String> },
     /// Check environment directories, ports, and installed PHP versions
     Doctor,
     /// Uninstall a managed component, keeping project files and database data
@@ -190,7 +193,7 @@ enum ToolsCmd {
 
 #[derive(Subcommand)]
 enum ApacheCmd {
-    /// Look for httpd-*-win64-*.zip and mod_fcgid-*-win64-*.zip in Downloads or accept explicit paths
+    /// Download httpd and mod_fcgid from Apache Lounge, or use the given archives
     Install {
         #[arg(long)]
         from: Option<PathBuf>,
@@ -411,6 +414,7 @@ fn main() -> Result<()> {
         Cmd::Php { cmd: PhpCmd::Install { branch, from } } => {
             let v = php::install(&paths, &client, &branch, from.as_deref())?;
             println!("PHP {v} installed in {}", paths.php_dir(&branch).display());
+            vcredist::ensure_for(&paths, &client, &paths.php_dir(&branch).join("php.exe"))?;
         }
         Cmd::Php { cmd: PhpCmd::Use { branch } } => {
             php::set_default(&paths, &branch)?;
@@ -602,6 +606,11 @@ fn main() -> Result<()> {
             }
             println!("Another PHP installation on the system PATH may take precedence, including XAMPP or Laragon.");
         }
+        // Apache also needs mod_fcgid.
+        Cmd::Pkg { cmd: PkgCmd::Install { manifest: what, from } } if what == "apache" => {
+            let dest = apache::install(&paths, &client, from.as_deref(), None)?;
+            println!("Installed Apache and mod_fcgid in {}", dest.display());
+        }
         Cmd::Pkg { cmd: PkgCmd::Install { manifest: what, from } } => {
             let m = match manifest::builtin(&what) {
                 Some(text) => manifest::Manifest::parse(text)?,
@@ -609,24 +618,26 @@ fn main() -> Result<()> {
             };
             let dest = manifest::install(&paths, &client, &m, from.as_deref())?;
             println!("Installed {} {} in {}", m.name, m.version, dest.display());
+            manifest::ensure_runtime(&paths, &client, &m, &dest)?;
         }
         Cmd::Pkg { cmd: PkgCmd::List } => {
             for i in manifest::installed(&paths) {
                 println!("{:<12} {:<10} {}", i.manifest.name, i.manifest.version, i.root.display());
             }
         }
+        Cmd::QuickStart { components } => {
+            // The window follows the progress by these lines.
+            let window = std::env::var_os("DEVSTACK_SETUP_PROGRESS").is_some();
+            quickstart::install(&paths, &client, &components, |name, step| {
+                if window {
+                    println!("@@devstack-setup:{name}:{step}");
+                }
+            })?;
+            println!("\nDone. Create the first site in Devstack or with apler-ds site new.");
+        }
         Cmd::Apache { cmd: ApacheCmd::Install { from, fcgid } } => {
-            let httpd = from
-                .or_else(|| download::find_in_downloads("httpd-", "win64"))
-                .ok_or_else(|| anyhow::anyhow!("No httpd-*-win64-*.zip in Downloads. Download it from apachelounge.com or pass --from"))?;
-            let fcgid = fcgid
-                .or_else(|| download::find_in_downloads("mod_fcgid-", "win64"))
-                .ok_or_else(|| anyhow::anyhow!("No mod_fcgid-*-win64-*.zip in Downloads. Download it from apachelounge.com or pass --fcgid"))?;
-            println!("Apache:    {}\nmod_fcgid: {}", httpd.display(), fcgid.display());
-            let m = manifest::Manifest::parse(manifest::builtin("apache").expect("built-in manifest"))?;
-            let dest = manifest::install(&paths, &client, &m, Some(&httpd))?;
-            download::extract_file_named(&fcgid, "mod_fcgid.so", &dest.join("modules").join("mod_fcgid.so"))?;
-            println!("Installed Apache {} and mod_fcgid in {}", m.version, dest.display());
+            let dest = apache::install(&paths, &client, from.as_deref(), fcgid.as_deref())?;
+            println!("Installed Apache and mod_fcgid in {}", dest.display());
         }
         Cmd::Start { names } => {
             let mut list = select(&paths, &names, false)?;
