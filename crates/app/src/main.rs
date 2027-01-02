@@ -135,6 +135,8 @@ struct Overview {
     php_default: Option<String>,
     /// PHP branch that the quick start installs.
     php_quick_start: &'static str,
+    /// Node.js that new projects use.
+    managed_node: bool,
     composer: bool,
     wpcli: bool,
     cacert: bool,
@@ -229,6 +231,7 @@ fn build_overview(busy: bool, site_progress: Option<SiteProgress>) -> CmdResult<
             .collect(),
         php_default: php::default_branch(&p),
         php_quick_start: devstack_core::quickstart::PHP_BRANCH,
+        managed_node: devstack_core::tools::managed_node_home(&p).is_some(),
         composer: p.tools_dir().join("composer.phar").exists(),
         wpcli: p.tools_dir().join("wp-cli.phar").exists(),
         cacert: p.cacert().exists(),

@@ -14,7 +14,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Install what a PHP site needs: apache, php, mariadb, mailpit and tools (all if no names are given)
+    /// Install the components of a local server, for example `apler-ds quick-start apache php@8.3 mysql node mailpit tools`.
+    /// Without names, the recommended set: Apache, PHP, MariaDB, Mailpit, Composer and WP-CLI
     QuickStart { components: Vec<String> },
     /// Check environment directories, ports, and installed PHP versions
     Doctor,

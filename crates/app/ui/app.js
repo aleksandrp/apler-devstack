@@ -338,24 +338,48 @@ function renderServices(live = false) {
 
 // ---------- quick start ----------
 const quickStates = { waiting: 'quick_waiting', started: 'quick_installing', done: 'quick_ready', permission: 'quick_need_permission', failed: 'quick_failed' };
+const quickDatabases = ['mariadb', 'mysql', 'postgres', 'postgres18', 'postgres19'];
+// Optional parts that are not selected at first.
+const quickOptional = new Set(['node']);
 let quickMarkup = '';
+
+// Versions and databases to choose from. Until they load, or without internet, the defaults remain.
+async function loadQuickOptions() {
+  if (state.quickOptions) return;
+  state.quickOptions = { php: [], databases: [] };
+  const [php, db] = await Promise.allSettled([invoke('php_remote'), invoke('db_servers')]);
+  if (php.status === 'fulfilled') state.quickOptions.php = php.value.map(release => release.branch);
+  if (db.status === 'fulfilled') state.quickOptions.databases = db.value.installable;
+  renderQuickStart();
+}
 
 function quickComponents() {
   const ov = state.ov;
-  const has = name => ov.services.some(service => service.name === name && service.exe_ok);
-  const php = ov.php_default ?? ov.php_quick_start;
-  return [
-    { id: 'apache', label: 'Apache', installed: has('apache') },
-    { id: 'php', label: 'PHP ' + php, installed: ov.php_installed.length > 0 },
-    { id: 'mariadb', label: 'MariaDB', installed: has('mariadb') },
-    { id: 'mailpit', label: 'Mailpit', installed: has('mailpit') },
-    { id: 'tools', label: 'Composer, WP-CLI', installed: ov.composer && ov.wpcli },
+  const { php: branch = ov.php_quick_start, database = 'mariadb' } = state.quick?.choice ?? {};
+  const find = names => ov.services.find(service => names.includes(service.name) && service.exe_ok);
+  const installedDb = find(quickDatabases);
+  const branches = state.quickOptions?.php.length ? [...new Set([...state.quickOptions.php, ov.php_quick_start])] : [ov.php_quick_start];
+  const databases = state.quickOptions?.databases.length ? state.quickOptions.databases : [{ package: 'mariadb', label: 'MariaDB' }];
+  const none = ['', t('quick_none')];
+  const list = [
+    { id: 'apache', component: 'apache', label: 'Apache', required: true, installed: Boolean(find(['apache'])) },
+    { id: 'php', component: branch && 'php', argument: 'php@' + branch, label: 'PHP', value: branch, installed: ov.php_installed.length > 0,
+      current: ov.php_default, options: [...branches.map(value => [value, 'PHP ' + value, value === ov.php_quick_start]), none] },
+    { id: 'database', component: database, label: t('database'), value: database, installed: Boolean(installedDb),
+      current: installedDb && (installedDb.label || installedDb.name), options: [...databases.map(db => [db.package, db.label, db.package === 'mariadb']), none],
+      help: ['mariadb', 'mysql'].includes(database) ? 'quick_database' : 'mariadb_help' },
+    { id: 'node', component: 'node', label: 'Node.js', installed: ov.managed_node },
+    { id: 'mailpit', component: 'mailpit', label: 'Mailpit', installed: Boolean(find(['mailpit'])) },
   ];
+  // Composer and WP-CLI run on PHP.
+  if (branch || ov.php_installed.length) list.push({ id: 'tools', component: 'tools', label: 'Composer, WP-CLI', installed: ov.composer && ov.wpcli });
+  return list;
 }
 
-// A PHP site cannot open without these two.
+// Sites need Apache. PHP is optional, so its absence matters only until the card is closed.
 function quickStartNeeded() {
-  return !state.ov.sites.length && quickComponents().some(item => ['apache', 'php'].includes(item.id) && !item.installed);
+  const missing = new Set(quickComponents().filter(item => !item.installed).map(item => item.id));
+  return !state.ov.sites.length && (missing.has('apache') || missing.has('php') && readPreference('quick-start') !== 'off');
 }
 
 function quickStartVisible() {
@@ -370,17 +394,25 @@ function renderQuickStart() {
   const failed = finished && Object.values(steps).some(step => step !== 'done');
   let markup = '';
   if (quickStartVisible()) {
+    if (!steps) loadQuickOptions();
     const rows = quickComponents().map(item => {
-      const step = steps?.[item.id] ?? (item.installed ? 'done' : undefined);
-      const retry = finished && step !== 'done';
-      const choose = !quick.running && step !== 'done' && !(finished && !failed);
-      const status = step && !(retry && step === 'waiting')
-        ? `<span class="quick-state ${step}">${tx(quickStates[step])}</span>` : '';
-      const mark = choose
-        ? `<input type="checkbox" data-quick="${item.id}" ${quick.skip?.has(item.id) ? '' : 'checked'}>`
+      const step = steps?.[item.component] ?? (item.installed ? 'done' : undefined);
+      const open = !quick.running && step !== 'done' && !(finished && !failed);
+      const checkbox = open && !item.options && !item.required;
+      const id = 'quick-' + item.id;
+      const mark = checkbox
+        ? `<input type="checkbox" id="${id}" data-quick="${item.id}" ${(quick.skip ?? quickOptional).has(item.id) ? '' : 'checked'}>`
         : `<span class="quick-mark ${step ?? ''}" aria-hidden="true"></span>`;
-      const tag = choose ? 'label' : 'div';
-      return `<li><${tag} class="quick-item">${mark}<span class="quick-text"><strong>${esc(item.label)}</strong><small>${tx('quick_' + item.id)}</small></span>${status}</${tag}></li>`;
+      const chosen = item.installed && item.current ? item.current : item.options?.find(([value]) => value === item.value)?.[1];
+      const name = item.options && !open && chosen ? (item.id === 'php' && item.installed ? 'PHP ' + chosen : chosen) : item.label;
+      const status = step && !(open && step === 'waiting') ? `<span class="quick-state ${step}">${tx(quickStates[step])}</span>`
+        : item.required || checkbox ? `<span class="quick-state">${tx(item.required ? 'quick_required' : quickOptional.has(item.id) ? 'quick_optional' : 'quick_recommended')}</span>` : '';
+      const select = open && item.options ? `<select id="${id}" class="inline" data-quick-choice="${item.id}">${item.options.map(([value, label, recommended]) =>
+        `<option value="${esc(value)}" ${value === item.value ? 'selected' : ''}>${esc(recommended ? `${label} (${t('quick_recommended').toLocaleLowerCase(preferences.language)})` : label)}</option>`).join('')}</select>` : '';
+      const tag = checkbox || select ? 'label' : 'div';
+      // Next to a dropdown there is no room for a status, so it takes the place of the description.
+      const help = select && status || `<small>${tx(item.help ?? 'quick_' + item.id)}</small>`;
+      return `<li class="quick-item ${select ? 'quick-choice' : ''}">${mark}<${tag} class="quick-text" ${tag === 'label' ? `for="${id}"` : ''}><strong>${esc(name)}</strong>${help}</${tag}>${select || status}</li>`;
     }).join('');
     const complete = finished && !failed;
     const selected = quickSelection().length;
@@ -392,30 +424,32 @@ function renderQuickStart() {
       ${quick.running ? '' : `<div class="row">${complete
         ? `<button type="button" class="with-icon primary" data-act="ns-open" data-task>${actionIcon('add')}${tx('new_site')}</button>
            <button type="button" class="ghost" data-act="quick-close">${tx('close')}</button>`
-        : `<button type="button" class="with-icon primary" data-act="quick-install" ${selected && !state.busy ? '' : 'disabled'}>${actionIcon(failed ? 'restart' : 'download')}${tx(failed ? 'quick_retry' : 'quick_install')}</button>
+        : `<button type="button" class="with-icon primary" data-act="quick-install" ${selected && !state.busy ? '' : 'disabled'}>${actionIcon(failed ? 'restart' : 'download')}${tx(failed ? 'quick_retry' : 'quick_install_selected')}</button>
            <button type="button" class="ghost" data-act="quick-close">${tx('quick_later')}</button>`}</div>`}
     </section>`;
   }
   if (markup === quickMarkup) return;
-  const focused = document.activeElement?.closest('#quick-start-slot [data-quick]')?.dataset.quick;
+  const focused = document.activeElement?.closest('#quick-start-slot :is(input, select)')?.id;
   quickMarkup = markup;
   slot.innerHTML = markup;
-  if (focused) $(`[data-quick="${focused}"]`, slot)?.focus({ preventScroll: true });
+  if (focused) $('#' + focused)?.focus({ preventScroll: true });
 }
 
 function quickSelection() {
-  const { steps, skip } = state.quick ?? {};
-  return quickComponents().filter(item => (steps?.[item.id] ? steps[item.id] !== 'done' : !item.installed) && !skip?.has(item.id)).map(item => item.id);
+  const { steps, skip = quickOptional } = state.quick ?? {};
+  return quickComponents().filter(item => item.component && !skip.has(item.id)
+    && (steps?.[item.component] ? steps[item.component] !== 'done' : !item.installed));
 }
 
 async function installQuickStart() {
-  const names = quickSelection();
-  if (!names.length || state.busy) return;
+  const items = quickSelection();
+  if (!items.length || state.busy) return;
+  const names = items.map(item => item.component);
   const previous = state.quick;
   const done = Object.entries(previous?.steps ?? {}).filter(([, step]) => step === 'done');
   state.quick = { ...previous, running: true, steps: Object.fromEntries([...done, ...names.map(name => [name, 'waiting'])]) };
   renderSites();
-  try { await call('run_task', { title: t('quick_title'), args: ['quick-start', ...names] }); }
+  try { await call('run_task', { title: t('quick_title'), args: ['quick-start', ...items.map(item => item.argument ?? item.component)] }); }
   catch { state.quick = previous; renderSites(); }
 }
 
@@ -2559,8 +2593,13 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.matches('[data-quick-choice]')) {
+    state.quick = { ...state.quick, choice: { ...state.quick?.choice, [e.target.dataset.quickChoice]: e.target.value } };
+    renderQuickStart();
+    return;
+  }
   if (e.target.matches('[data-quick]')) {
-    const skip = new Set(state.quick?.skip);
+    const skip = new Set(state.quick?.skip ?? quickOptional);
     if (e.target.checked) skip.delete(e.target.dataset.quick);
     else skip.add(e.target.dataset.quick);
     state.quick = { ...state.quick, skip };
@@ -2740,6 +2779,7 @@ listen('task-done', async (ev) => {
   if (quick) {
     state.quick.running = false;
     // The task can end before it reaches every component.
+    if (ok) try { localStorage.setItem('devstack.quick-start', 'off'); } catch {}
     for (const [name, step] of Object.entries(state.quick.steps)) if (step !== 'done' && step !== 'permission') state.quick.steps[name] = 'failed';
   }
   // The quick start card already shows the result.

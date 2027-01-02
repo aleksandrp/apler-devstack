@@ -32,7 +32,7 @@ To withdraw a bad release, publish a fixed version with a higher number. Install
 
 ## Quick start
 
-Open **Sites** after the first start. **Quick start** installs Apache, PHP, MariaDB, Mailpit, Composer and WP-CLI: keep what you need selected and choose **Install selected**. Nothing has to be downloaded by hand. If something fails, choose **Try again**: installed parts stay in place.
+Open **Sites** after the first start. **Quick start** installs Apache, which every site needs, and the parts you choose: a PHP version, a database (MariaDB, MySQL or PostgreSQL), Node.js, Mailpit, Composer and WP-CLI. The recommended set is already selected: PHP 8.4, MariaDB, Mailpit, Composer and WP-CLI. Node.js is optional and not selected at first. Then choose **Install selected**. Nothing has to be downloaded by hand. If something fails, choose **Try again**: installed parts stay in place.
 
 Apache and PHP need Microsoft Visual C++ Redistributable x64. If Windows does not have it yet, Devstack downloads it from Microsoft, checks its signature and starts it. Windows then asks for permission once: choose **Yes**.
 
@@ -40,7 +40,7 @@ The same from a terminal:
 
 ```powershell
 apler-ds setup
-apler-ds quick-start
+apler-ds quick-start apache php@8.4 mariadb node mailpit tools
 apler-ds site new myshop --template wordpress
 apler-ds https setup
 apler-ds status
