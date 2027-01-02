@@ -32,14 +32,15 @@ To withdraw a bad release, publish a fixed version with a higher number. Install
 
 ## Quick start
 
-Download the Apache httpd and mod_fcgid win64 ZIP archives from Apache Lounge into Downloads. The Apache Lounge VS17 and VS18 builds require the Microsoft Visual C++ Redistributable x64.
+Open **Sites** after the first start. **Quick start** installs Apache, PHP, MariaDB, Mailpit, Composer and WP-CLI: keep what you need selected and choose **Install selected**. Nothing has to be downloaded by hand. If something fails, choose **Try again**: installed parts stay in place.
+
+Apache and PHP need Microsoft Visual C++ Redistributable x64. If Windows does not have it yet, Devstack downloads it from Microsoft, checks its signature and starts it. Windows then asks for permission once: choose **Yes**.
+
+The same from a terminal:
 
 ```powershell
 apler-ds setup
-apler-ds php install 8.3
-apler-ds tools install
-apler-ds apache install
-apler-ds pkg install mariadb
+apler-ds quick-start
 apler-ds site new myshop --template wordpress
 apler-ds https setup
 apler-ds status
@@ -94,7 +95,7 @@ A failed setup normally rolls back the site registration and project folder. Dow
 
 ## Packages and ports
 
-`apler-ds pkg install <name>` installs a built-in package such as MariaDB, MySQL, PostgreSQL, Mailpit, Redis, or Memcached. A custom manifest path can also be supplied. Use `--from` to install from an existing archive. For Apache, `apler-ds apache install` finds the archives in Downloads or accepts explicit `--from` and `--fcgid` paths. Package extraction is staged and validated before replacing an installation.
+`apler-ds pkg install <name>` installs a built-in package such as MariaDB, MySQL, PostgreSQL, Mailpit, Redis, or Memcached. A custom manifest path can also be supplied. Use `--from` to install from an existing archive. `apler-ds apache install` downloads httpd and mod_fcgid from Apache Lounge and checks their SHA-256. If the site is unavailable, it uses matching archives from Downloads. `--from` and `--fcgid` take explicit archives. To update Apache, stop it and install it again. Package extraction is staged and validated before replacing an installation.
 
 ```powershell
 apler-ds pkg list
@@ -133,7 +134,7 @@ Devstack stores packages, PHP, generated configuration, logs, settings, and the 
 ## Troubleshooting
 
 - If Apache cannot bind to port 80 or 443, run `apler-ds doctor` or inspect **Environment → Services and ports** to identify the listener. Choose another port if the listener is needed.
-- If Apache reports VCRUNTIME or `0xc000007b`, check the Microsoft Visual C++ Redistributable x64. If a service executable is missing, reinstall the package and inspect any archive layout error.
+- If Apache reports VCRUNTIME or `0xc000007b`, install Apache again: Devstack adds the Microsoft Visual C++ Redistributable x64 if it is missing or too old. If a service executable is missing, reinstall the package and inspect any archive layout error.
 - For HTTP 403 or a site that fails to load, use **Sites → Check**. Verify the document root and inspect the site's error log for a missing index file or a failed template setup.
 - If a development server is unavailable, check its process and log in **Services** and verify that its assigned port is free.
 - Run `apler-ds debug --save` or collect a report in **Diagnostics**. The report includes environment and port information, Apache configuration checks, site probes, and log excerpts. Review it before sharing.

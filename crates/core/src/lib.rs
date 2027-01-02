@@ -1,6 +1,7 @@
 //! Devstack core: paths, package downloads, PHP, sites, and configuration generation.
 //! The GUI and CLI use this library.
 
+pub mod apache;
 pub mod databases;
 pub mod debug;
 pub mod download;
@@ -14,6 +15,7 @@ pub mod phpprofiles;
 pub mod ports;
 pub mod project_info;
 mod postgres_tls;
+pub mod quickstart;
 pub mod render;
 pub mod services;
 pub mod settings;
@@ -25,3 +27,4 @@ pub mod tools;
 pub mod uninstall;
 pub mod upgrade;
 pub mod util;
+pub mod vcredist;

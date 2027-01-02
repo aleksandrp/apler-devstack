@@ -55,7 +55,7 @@ Installers are published on the [Releases](https://github.com/aleksandrp/apler-d
 
 Windows may warn about an unknown publisher, because the installer has no Windows publisher certificate.
 
-Apache comes from Apache Lounge: download the httpd and mod_fcgid win64 archives to your Downloads folder, and the app installs them from there. The [manual](docs/manual.md#quick-start) has the full first-run steps.
+On the first start, **Quick start** downloads and installs Apache, PHP, MariaDB, Mailpit, Composer and WP-CLI. Windows may ask once for permission to install a Microsoft component that Apache and PHP need. The [manual](docs/manual.md#quick-start) has the full first-run steps.
 
 The installed app looks for new versions once a day and installs them when you choose to. Sites, databases and settings stay in place. Every update is signed, and the app rejects a file with a wrong signature.
 

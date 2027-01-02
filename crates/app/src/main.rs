@@ -133,6 +133,8 @@ struct Overview {
     sites: Vec<SiteInfo>,
     php_installed: Vec<PhpInstalled>,
     php_default: Option<String>,
+    /// PHP branch that the quick start installs.
+    php_quick_start: &'static str,
     composer: bool,
     wpcli: bool,
     cacert: bool,
@@ -226,6 +228,7 @@ fn build_overview(busy: bool, site_progress: Option<SiteProgress>) -> CmdResult<
             .map(|b| PhpInstalled { version: php::installed_version(&p, &b).unwrap_or_default(), branch: b })
             .collect(),
         php_default: php::default_branch(&p),
+        php_quick_start: devstack_core::quickstart::PHP_BRANCH,
         composer: p.tools_dir().join("composer.phar").exists(),
         wpcli: p.tools_dir().join("wp-cli.phar").exists(),
         cacert: p.cacert().exists(),
@@ -267,7 +270,8 @@ async fn prepare_site_database(app: AppHandle, id: String, install: bool) -> Cmd
                 let package = manifest::builtin(&id).ok_or("Unknown package")?;
                 let spec = manifest::Manifest::parse(package).map_err(fmt_err)?;
                 let client = download::http_client().map_err(fmt_err)?;
-                manifest::install(&p, &client, &spec, None).map_err(fmt_err)?;
+                let root = manifest::install(&p, &client, &spec, None).map_err(fmt_err)?;
+                manifest::ensure_runtime(&p, &client, &spec, &root).map_err(fmt_err)?;
                 lookup().ok_or("Database installation incomplete")?
             }
         };
@@ -1210,6 +1214,10 @@ fn start_task_with_admin(app: &AppHandle, title: String, args: Vec<String>, mut 
         if site_progress.is_some() {
             cmd.env("DEVSTACK_SITE_PROGRESS", "1");
         }
+        let quick_start = args.first().is_some_and(|arg| arg == "quick-start");
+        if quick_start {
+            cmd.env("DEVSTACK_SETUP_PROGRESS", "1");
+        }
         no_window(&mut cmd);
 
         let task_state = app.state::<AppState>();
@@ -1238,6 +1246,10 @@ fn start_task_with_admin(app: &AppHandle, title: String, args: Vec<String>, mut 
                             let _ = app.emit("site-phase", &*progress);
                             continue;
                         }
+                    }
+                    if let Some((name, step)) = line.strip_prefix("@@devstack-setup:").filter(|_| quick_start).and_then(|rest| rest.split_once(':')) {
+                        let _ = app.emit("setup-step", serde_json::json!({ "name": name, "step": step }));
+                        continue;
                     }
                     push_log(&app, line);
                 }

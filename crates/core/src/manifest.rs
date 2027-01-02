@@ -170,6 +170,15 @@ pub fn install(paths: &Paths, client: &Client, m: &Manifest, local_zip: Option<&
     Ok(dest)
 }
 
+/// Install the Microsoft runtime if the program of this package needs it.
+pub fn ensure_runtime(paths: &Paths, client: &Client, m: &Manifest, root: &Path) -> Result<bool> {
+    let program = m.run.as_ref().and_then(|run| crate::services::split_service_command(&run.start).ok()?.into_iter().next());
+    match program.map(|program| root.join(program)).filter(|program| program.is_file()) {
+        Some(program) => crate::vcredist::ensure_for(paths, client, &program),
+        None => Ok(false),
+    }
+}
+
 /// Check whether the installed service executable is present.
 /// Bare commands such as cmd and npm resolve through PATH at runtime.
 pub fn exe_ok(inst: &Installed) -> bool {
